@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.4.0](https://github.com/Michael-Obele/Ikoro/compare/v0.3.10...v0.4.0) (2026-12-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* Material 3 Expressive UI and alarm reliability overhaul (M12)
+
+### Features
+
+* Material 3 Expressive UI and alarm reliability overhaul (M12) ([7ef4fe6](https://github.com/Michael-Obele/Ikoro/commit/7ef4fe615b36dc01176ec5a2e8c2402f468282fe))
+
 ## [0.3.10](https://github.com/Michael-Obele/Ikoro/compare/v0.3.9...v0.3.10) (2026-11-07)
 
 
