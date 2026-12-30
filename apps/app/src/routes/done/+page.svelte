@@ -16,9 +16,10 @@
 	 * It used to be a copy of that section/h2/ul, which is two places for a heading
 	 * style to drift apart.
 	 */
-	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import CheckCheck from '@lucide/svelte/icons/check-check';
-	import Button from '$lib/components/ui/button/button.svelte';
+	import { goto } from '$app/navigation';
+	import { Button } from 'material/svelte';
+	import { iconSvg } from '#lib/icon-markup';
 	import TaskGroup from '$lib/components/task/TaskGroup.svelte';
 	import TaskSheet from '$lib/components/task/TaskSheet.svelte';
 	import EmptyState from '$lib/components/shell/EmptyState.svelte';
@@ -77,7 +78,7 @@
 			hint="Tick a task on Today and it will show up here."
 		>
 			{#snippet action()}
-				<Button variant="outline" size="sm" href="/today">Go to Today</Button>
+				<Button variant="outlined" size="s" onclick={() => goto('/today')}>Go to Today</Button>
 			{/snippet}
 		</EmptyState>
 	{:else}
@@ -91,14 +92,13 @@
 							</span>
 						</button>
 						<Button
-							variant="ghost"
-							size="icon-sm"
+							variant="text"
+							size="s"
+							icon={iconSvg('rotate-ccw', 2, 16)}
 							class="pointer-fine:opacity-0 transition-opacity pointer-fine:group-hover:opacity-100 focus-visible:opacity-100"
-							aria-label="Restore {task.title}"
+							ariaLabel="Restore {task.title}"
 							onclick={() => completeTask(task)}
-						>
-							<RotateCcw class="size-4" />
-						</Button>
+						/>
 					</div>
 				{/snippet}
 			</TaskGroup>

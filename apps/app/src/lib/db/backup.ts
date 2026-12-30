@@ -9,6 +9,7 @@ import { newId, nowIso } from '$lib/utils/id';
 import { exportSchema, EXPORT_SCHEMA_VERSION, type ExportFile } from '$lib/valibot/task';
 import { getScheduler } from '$lib/alarms/scheduler';
 import { reconcile } from '$lib/alarms/reconcile';
+import { deriveAlarmAt } from '$lib/utils/time';
 
 /** A validation failure the UI can render field by field. */
 export class ImportError extends Error {
@@ -59,6 +60,7 @@ export async function exportAll(): Promise<ExportFile> {
 			// User data, not device state -- export it or a restore loses it.
 			parentId: t.parentId ?? null,
 			color: t.color ?? null,
+			repeat: t.repeat ?? null,
 			updatedAt: t.updatedAt
 		}))
 	};
@@ -108,6 +110,12 @@ export async function importAll(input: unknown): Promise<ImportResult> {
 		const existing = mergedTasks.get(incoming.id);
 		if (existing && existing.updatedAt >= incoming.updatedAt) continue;
 
+		// The source device's absolute instant is meaningless here: arm the local wall-clock instead.
+		const alarmAt =
+			incoming.alarmAt !== null
+				? (deriveAlarmAt(incoming.dueDate, incoming.dueTime) ?? incoming.alarmAt)
+				: null;
+
 		const task: Task = {
 			id: incoming.id,
 			listId: incoming.listId,
@@ -119,9 +127,9 @@ export async function importAll(input: unknown): Promise<ImportResult> {
 			// Newer-wins like every other user field.
 			parentId: incoming.parentId ?? null,
 			color: incoming.color ?? null,
-			repeat: existing?.repeat ?? null,
+			repeat: incoming.repeat ?? existing?.repeat ?? null,
 			completedAt: existing?.completedAt ?? null,
-			alarmAt: incoming.alarmAt,
+			alarmAt,
 			// Cleared on the way in: this device's scheduler does the arming.
 			alarmId: null,
 			alarmFiredAt: null,

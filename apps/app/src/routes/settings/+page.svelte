@@ -6,11 +6,12 @@
 	 * work is worse than an honest "not yet", because the user finds out at the
 	 * moment they needed it — which, for a reminder, is the moment they trusted it.
 	 */
-	import AlarmHealth from '$lib/components/ui/AlarmHealth.svelte';
-	import Backup from '$lib/components/ui/Backup.svelte';
-	import RingtoneSetting from '$lib/components/ui/RingtoneSetting.svelte';
-	import SnoozeSetting from '$lib/components/ui/SnoozeSetting.svelte';
-	import SyncPanel from '$lib/components/ui/SyncPanel.svelte';
+	import AlarmHealth from '$lib/components/settings/AlarmHealth.svelte';
+	import Backup from '$lib/components/settings/Backup.svelte';
+	import RingtoneSetting from '$lib/components/settings/RingtoneSetting.svelte';
+	import SilenceAfterSetting from '$lib/components/settings/SilenceAfterSetting.svelte';
+	import SnoozeSetting from '$lib/components/settings/SnoozeSetting.svelte';
+	import SyncPanel from '$lib/components/settings/SyncPanel.svelte';
 	import ThemeToggle from '$lib/components/theme/ThemeToggle.svelte';
 	import ThemeSchemePicker from '$lib/components/theme/ThemeSchemePicker.svelte';
 	import { liveLists, liveTasks } from '$lib/stores/view';
@@ -51,6 +52,7 @@
 			<div class="grid grid-cols-1 gap-3">
 				<RingtoneSetting />
 				<SnoozeSetting />
+				<SilenceAfterSetting />
 				<AlarmHealth />
 			</div>
 		</section>

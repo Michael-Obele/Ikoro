@@ -24,6 +24,7 @@ import com.getcapacitor.annotation.Permission
 import com.getcapacitor.annotation.PermissionCallback
 import java.lang.ref.WeakReference
 import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
@@ -261,6 +262,9 @@ class IkoroAlarmPlugin : Plugin() {
                 putExtra(IkoroAlarms.EXTRA_ID, id)
                 putExtra(IkoroAlarms.EXTRA_TASK_ID, taskId)
                 putExtra(IkoroAlarms.EXTRA_TITLE, call.getString("title").orEmpty())
+                call.getString("ringtone")?.let {
+                    putExtra(IkoroAlarms.EXTRA_RINGTONE, it)
+                }
             }
 
         try {
@@ -564,6 +568,25 @@ class IkoroAlarmPlugin : Plugin() {
         call.resolve(JSObject().put("minutes", AlarmStore.setSnoozeMinutes(context, minutes)))
     }
 
+    // -------------------------------------------------------------- silenceAfter
+
+    /** The user's chosen ring timeout, in minutes. In {} out { minutes: number }. */
+    @PluginMethod
+    fun getSilenceAfter(call: PluginCall) {
+        call.resolve(JSObject().put("minutes", AlarmStore.silenceAfterMinutes(context)))
+    }
+
+    /** Set the ring timeout. In { minutes: number } out { minutes: number }. */
+    @PluginMethod
+    fun setSilenceAfter(call: PluginCall) {
+        val minutes = call.getInt("minutes")
+        if (minutes == null) {
+            call.reject("setSilenceAfter requires minutes")
+            return
+        }
+        call.resolve(JSObject().put("minutes", AlarmStore.setSilenceAfterMinutes(context, minutes)))
+    }
+
     // ------------------------------------------------------------------- helpers
 
     /**
@@ -574,6 +597,12 @@ class IkoroAlarmPlugin : Plugin() {
      * `yyyy-MM-ddTHH:mm:ss.SSSZ`, and refusing to guess at anything else is better than silently
      * accepting a local-time string as UTC and arming an alarm hours off.
      */
+    private fun formatIsoUtc(millis: Long): String {
+        val format = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
+        format.timeZone = TimeZone.getTimeZone("UTC")
+        return format.format(Date(millis))
+    }
+
     private fun parseIsoUtc(value: String): Long? {
         val format = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
         format.timeZone = TimeZone.getTimeZone("UTC")
@@ -631,10 +660,18 @@ class IkoroAlarmPlugin : Plugin() {
     internal fun emitAlarmEvent(
         taskId: String,
         event: String,
+        triggerAtMillis: Long? = null,
     ) {
         if (taskId.isEmpty()) return
         if (!hasListeners(event)) return
-        notifyListeners(event, JSObject().put("taskId", taskId))
+        val payload = JSObject().put("taskId", taskId)
+        triggerAtMillis?.let { payload.put("at", formatIsoUtc(it)) }
+        notifyListeners(event, payload)
+    }
+
+    internal fun emitTimeChanged() {
+        if (!hasListeners(EVENT_TIME_CHANGED)) return
+        notifyListeners(EVENT_TIME_CHANGED, JSObject())
     }
 
     companion object {
@@ -650,8 +687,14 @@ class IkoroAlarmPlugin : Plugin() {
         /** The user dismissed the alarm. */
         const val EVENT_DISMISSED = "alarmDismissed"
 
-        /** The user snoozed the alarm; it is re-armed for their chosen length. */
+        /** The user snoozed the alarm; payload adds an ISO UTC 'at' when the re-arm succeeded. */
         const val EVENT_SNOOZED = "alarmSnoozed"
+
+        /** The alarm silenced itself after the ring timeout; payload { taskId }. */
+        const val EVENT_TIMED_OUT = "alarmTimedOut"
+
+        /** System time or timezone changed; JS should re-derive alarmAt from dueDate+dueTime. */
+        const val EVENT_TIME_CHANGED = "alarmTimeChanged"
 
         /**
          * Fire [event] for [taskId] at JS, if JS is there to hear it.
@@ -664,12 +707,22 @@ class IkoroAlarmPlugin : Plugin() {
         fun notifyAlarmEvent(
             taskId: String,
             event: String,
+            triggerAtMillis: Long? = null,
         ) {
             val plugin = liveInstance?.get() ?: return
             try {
-                plugin.emitAlarmEvent(taskId, event)
+                plugin.emitAlarmEvent(taskId, event, triggerAtMillis)
             } catch (error: Exception) {
                 Log.w(TAG, "could not deliver '$event' to JS", error)
+            }
+        }
+
+        fun notifyTimeChanged() {
+            val plugin = liveInstance?.get() ?: return
+            try {
+                plugin.emitTimeChanged()
+            } catch (error: Exception) {
+                Log.w(TAG, "could not deliver '$EVENT_TIME_CHANGED' to JS", error)
             }
         }
     }

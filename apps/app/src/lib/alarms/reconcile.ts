@@ -31,6 +31,8 @@ export interface ReconcileReport {
 	failed: { taskId: string; reason: string }[];
 	/** Alarms whose time passed without the app seeing them. */
 	missed: MissedAlarm[];
+	/** Fired repeating tasks still open — their schedule needs "Mark done" to advance. */
+	needsCompletion: string[];
 	/** Platform alarms cancelled because the store no longer wants them. */
 	cancelled: string[];
 }
@@ -79,6 +81,7 @@ export async function reconcile({
 		degraded: [],
 		failed: [],
 		missed: [],
+		needsCompletion: [],
 		cancelled: []
 	};
 
@@ -109,6 +112,9 @@ export async function reconcile({
 				await scheduler.cancel(task.alarmId as string);
 				report.cancelled.push(task.alarmId as string);
 			}
+
+			// A repeating task's fire retires its alarm; surface that it needs "Mark done" to advance.
+			if (task.repeat !== null) report.needsCompletion.push(task.id);
 
 			// A stamp is the OS saying "I rang before I stopped" -- a delivery, not a miss.
 			if (wasDelivered) {

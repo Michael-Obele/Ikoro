@@ -6,6 +6,7 @@ import { db } from '#lib/db/schema';
 import { exportAll, importAll, ImportError } from '#lib/db/backup';
 import { createList, createTask, deleteTask } from '#lib/db/repo';
 import { exportSchema } from '#lib/valibot/task';
+import { deriveAlarmAt } from '#lib/utils/time';
 
 /**
  * Guards what backup must NOT do: leak device-scoped fields, drop a task whose list is missing, or let an older copy overwrite a newer one. Error paths assert on the message the user reads.
@@ -42,7 +43,8 @@ describe('exportAll', () => {
 		const task = await createTask({
 			listId: list.id,
 			title: 'x',
-			alarmAt: '2026-10-05T09:30:00.000Z'
+			alarmAt: '2026-10-05T09:30:00.000Z',
+			ringtone: 'content://settings/system/alarm_risingsun'
 		});
 
 		// Give it exactly the fields that must never ship.
@@ -55,7 +57,47 @@ describe('exportAll', () => {
 		} as unknown as Record<string, unknown>);
 
 		const serialised = JSON.stringify(await exportAll());
-		for (const forbidden of ['alarmId', 'alarmFiredAt', 'deletedAt', 'rev', '12345']) {
+		for (const forbidden of [
+			'alarmId',
+			'alarmFiredAt',
+			'deletedAt',
+			'rev',
+			'ringtone',
+			'12345',
+			'alarm_risingsun'
+		]) {
+			expect(serialised).not.toContain(forbidden);
+		}
+	});
+
+	it('exports repeat — user data, not device state', async () => {
+		const list = await createList('Tasks');
+		await createTask({
+			listId: list.id,
+			title: 'Take medication',
+			dueDate: '2026-10-05',
+			dueTime: '09:30',
+			repeat: 'daily'
+		});
+
+		const dump = await exportAll();
+		expect(dump.tasks[0].repeat).toBe('daily');
+	});
+
+	it('exports a custom repeat object without leaking device fields', async () => {
+		const list = await createList('Tasks');
+		const custom = { every: 2, unit: 'week' as const, byDay: [1, 3, 5] };
+		await createTask({
+			listId: list.id,
+			title: 'Physio',
+			dueDate: '2026-10-05',
+			dueTime: '09:30',
+			repeat: custom
+		});
+
+		const serialised = JSON.stringify(await exportAll());
+		expect(JSON.parse(serialised).tasks[0].repeat).toEqual(custom);
+		for (const forbidden of ['alarmId', 'alarmFiredAt', 'deletedAt', 'rev', 'ringtone']) {
 			expect(serialised).not.toContain(forbidden);
 		}
 	});
@@ -226,6 +268,87 @@ describe('importAll', () => {
 		};
 		expect(restored.parentId).toBe(parent.id);
 		expect(restored.color).toBe('teal');
+	});
+
+	it('round-trips repeat after a wipe', async () => {
+		const list = await createList('Tasks');
+		await createTask({
+			listId: list.id,
+			title: 'Take medication',
+			dueDate: '2026-10-05',
+			dueTime: '09:30',
+			repeat: 'weekdays'
+		});
+
+		const before = JSON.parse(JSON.stringify(await exportAll()));
+		await db.tasks.clear();
+		await db.lists.clear();
+		await importAll(before);
+
+		const restored = (await db.tasks.get(before.tasks[0].id)) as unknown as {
+			repeat: string | null;
+		};
+		expect(restored.repeat).toBe('weekdays');
+		expect(JSON.parse(JSON.stringify(await exportAll())).tasks).toEqual(before.tasks);
+	});
+
+	it('round-trips a custom repeat object through the serialised backup after a wipe', async () => {
+		const list = await createList('Tasks');
+		const custom = { every: 2, unit: 'week' as const, byDay: [0, 2, 4] };
+		await createTask({
+			listId: list.id,
+			title: 'Team standup',
+			dueDate: '2026-10-05',
+			dueTime: '09:30',
+			repeat: custom
+		});
+
+		const before = JSON.parse(JSON.stringify(await exportAll()));
+		await db.tasks.clear();
+		await db.lists.clear();
+		const result = await importAll(before);
+
+		expect(result.tasks).toBe(1);
+		const restored = (await db.tasks.get(before.tasks[0].id)) as unknown as {
+			repeat: { every: number; unit: string; byDay?: number[] } | null;
+		};
+		expect(restored.repeat).toEqual(custom);
+		expect(JSON.parse(JSON.stringify(await exportAll())).tasks).toEqual(before.tasks);
+	});
+
+	it('re-derives an imported alarmAt in the CURRENT zone from dueDate + dueTime', async () => {
+		const originalTz = process.env.TZ;
+		try {
+			process.env.TZ = 'UTC';
+			const day = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10);
+			const sourceAlarmAt = deriveAlarmAt(day, '09:30');
+			const list = await createList('Tasks');
+			await createTask({
+				listId: list.id,
+				title: 'Fixed appointment',
+				dueDate: day,
+				dueTime: '09:30',
+				alarmAt: sourceAlarmAt
+			});
+			const dump = JSON.parse(JSON.stringify(await exportAll()));
+
+			await db.tasks.clear();
+			await db.lists.clear();
+			process.env.TZ = 'America/New_York';
+			const localAlarmAt = deriveAlarmAt(day, '09:30');
+			await importAll(dump);
+
+			const restored = (await db.tasks.get(dump.tasks[0].id)) as unknown as {
+				alarmAt: string | null;
+			};
+			expect(localAlarmAt).not.toBe(sourceAlarmAt);
+			expect(restored.alarmAt).toBe(localAlarmAt);
+			const local = new Date(restored.alarmAt as string);
+			expect(local.getHours()).toBe(9);
+			expect(local.getMinutes()).toBe(30);
+		} finally {
+			process.env.TZ = originalTz;
+		}
 	});
 
 	it('clears device-scoped fields on every imported task', async () => {

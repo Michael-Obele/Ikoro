@@ -1,7 +1,9 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
-@import 'shadcn-svelte/tailwind.css';
 @import '@fontsource-variable/jetbrains-mono';
+@import '@fontsource/roboto/400.css';
+@import '@fontsource/roboto/500.css';
+@import '@fontsource/roboto/700.css';
 
 @custom-variant dark (&:is(.dark *));
 @plugin '@tailwindcss/forms';
@@ -196,29 +198,18 @@
 	--md-sys-color-scrim: oklch(0.138 0.004 17.58);
 
 	/*
-	 * M3 shape scale — BOXY, DELIBERATELY.
-	 *
-	 * The spec's ladder is 0/4/8/12/16/28. This app ships a sharp, squared-off
-	 * look instead: the medium corner (the one `--radius` points at, and therefore
-	 * the one every shadcn `rounded-*` utility resolves through) is 2px, not 12px.
-	 * Two pixels rather than zero because a true 0 on a filled control reads as a
-	 * rendering bug at 1x, while 2px reads as a deliberate edge.
-	 *
-	 * The ladder is compressed rather than scaled: xs and md are both 2px, so the
-	 * steps above it (lg 4, xl 6) are the only ones that visibly differ. That is
-	 * the point — a boxy system has almost no radius range, and pretending
-	 * otherwise would put a 28px corner back on a dialog.
-	 *
-	 * `full` stays 9999px. It is not a corner size, it is "make this a circle",
-	 * and the things that use it — the switch thumb, the priority dot, the
-	 * avatar — are circular because a circle is what they MEAN.
+	 * M3 shape scale — the spec ladder: 0/4/8/12/16/28/full.
+	 * Owner decision 2026-12-30: full M3 shape (retires the previous deliberate
+	 * 2px boxy ladder). `--radius` points at medium (12px), so every `rounded-*`
+	 * utility and remaining shadcn control follows; material components carry
+	 * their own shape tokens and alias to these (see --mtrl-sys-shape-* below).
 	 */
 	--md-sys-shape-corner-none: 0px;
-	--md-sys-shape-corner-xs: 2px;
-	--md-sys-shape-corner-sm: 2px;
-	--md-sys-shape-corner-md: 2px;
-	--md-sys-shape-corner-lg: 4px;
-	--md-sys-shape-corner-xl: 6px;
+	--md-sys-shape-corner-xs: 4px;
+	--md-sys-shape-corner-sm: 8px;
+	--md-sys-shape-corner-md: 12px;
+	--md-sys-shape-corner-lg: 16px;
+	--md-sys-shape-corner-xl: 28px;
 	--md-sys-shape-corner-full: 9999px;
 
 	/*
@@ -277,12 +268,7 @@
 	--sidebar-border: oklch(0.588 0.024 17.58);
 	--sidebar-ring: oklch(0.246 0.105 17.58);
 
-	/*
-	 * The one shadcn knob the generated components read for shape. It points at
-	 * M3's medium corner, which this app sets to 2px — see the shape scale above.
-	 * Every `rounded-sm|md|lg|xl|2xl|3xl|4xl` utility resolves through the calc()s
-	 * in `@theme inline`, so this single line is what makes the app boxy.
-	 */
+	/* Shape token: M3's medium corner (12px) — see the shape scale above. */
 	--radius: var(--md-sys-shape-corner-md);
 }
 
@@ -363,7 +349,79 @@
 	--sidebar-ring: oklch(0.838 0.089 17.58);
 }
 
+/*
+ * material (md3.io) token seam. The library reads --mtrl-sys-*; Ikoro's AAA-gated
+ * --md-sys-* values above stay the single source of truth (owner decision
+ * 2026-12-30: migrate components to material/svelte, keep Ikoro colour tokens).
+ * Aliases live on :root only: --md-sys-* flips under `.dark` on <html> (= :root),
+ * and var() resolution follows the same element, so both schemes stay correct.
+ * Material-only roles with no Ikoro counterpart (info/success/warning, fixed-dim)
+ * keep the library defaults.
+ */
+:root {
+	--mtrl-sys-color-primary: var(--md-sys-color-primary);
+	--mtrl-sys-color-on-primary: var(--md-sys-color-on-primary);
+	--mtrl-sys-color-primary-container: var(--md-sys-color-primary-container);
+	--mtrl-sys-color-on-primary-container: var(--md-sys-color-on-primary-container);
+	--mtrl-sys-color-primary-fixed: var(--md-sys-color-primary-container);
+	--mtrl-sys-color-on-primary-fixed: var(--md-sys-color-on-primary-container);
+	--mtrl-sys-color-on-primary-fixed-variant: var(--md-sys-color-on-primary-container);
+	--mtrl-sys-color-secondary: var(--md-sys-color-secondary);
+	--mtrl-sys-color-on-secondary: var(--md-sys-color-on-secondary);
+	--mtrl-sys-color-secondary-container: var(--md-sys-color-secondary-container);
+	--mtrl-sys-color-on-secondary-container: var(--md-sys-color-on-secondary-container);
+	--mtrl-sys-color-secondary-fixed: var(--md-sys-color-secondary-container);
+	--mtrl-sys-color-on-secondary-fixed: var(--md-sys-color-on-secondary-container);
+	--mtrl-sys-color-on-secondary-fixed-variant: var(--md-sys-color-on-secondary-container);
+	--mtrl-sys-color-tertiary: var(--md-sys-color-tertiary);
+	--mtrl-sys-color-on-tertiary: var(--md-sys-color-on-tertiary);
+	--mtrl-sys-color-tertiary-container: var(--md-sys-color-tertiary-container);
+	--mtrl-sys-color-on-tertiary-container: var(--md-sys-color-on-tertiary-container);
+	--mtrl-sys-color-tertiary-fixed: var(--md-sys-color-tertiary-container);
+	--mtrl-sys-color-on-tertiary-fixed: var(--md-sys-color-on-tertiary-container);
+	--mtrl-sys-color-on-tertiary-fixed-variant: var(--md-sys-color-on-tertiary-container);
+	--mtrl-sys-color-error: var(--md-sys-color-error);
+	--mtrl-sys-color-on-error: var(--md-sys-color-on-error);
+	--mtrl-sys-color-error-container: var(--md-sys-color-error-container);
+	--mtrl-sys-color-on-error-container: var(--md-sys-color-on-error-container);
+	--mtrl-sys-color-surface: var(--md-sys-color-surface);
+	--mtrl-sys-color-on-surface: var(--md-sys-color-on-surface);
+	--mtrl-sys-color-surface-variant: var(--md-sys-color-surface-variant);
+	--mtrl-sys-color-on-surface-variant: var(--md-sys-color-on-surface-variant);
+	--mtrl-sys-color-surface-container-lowest: var(--md-sys-color-surface-container-lowest);
+	--mtrl-sys-color-surface-container-low: var(--md-sys-color-surface-container-low);
+	--mtrl-sys-color-surface-container: var(--md-sys-color-surface-container);
+	--mtrl-sys-color-surface-container-high: var(--md-sys-color-surface-container-high);
+	--mtrl-sys-color-surface-container-highest: var(--md-sys-color-surface-container-highest);
+	--mtrl-sys-color-surface-bright: var(--md-sys-color-surface-container-lowest);
+	--mtrl-sys-color-surface-dim: var(--md-sys-color-surface-container-high);
+	--mtrl-sys-color-surface-tint: var(--md-sys-color-primary);
+	--mtrl-sys-color-outline: var(--md-sys-color-outline);
+	--mtrl-sys-color-outline-variant: var(--md-sys-color-outline-variant);
+	--mtrl-sys-color-inverse-surface: var(--md-sys-color-inverse-surface);
+	--mtrl-sys-color-inverse-on-surface: var(--md-sys-color-inverse-on-surface);
+	--mtrl-sys-color-inverse-primary: var(--md-sys-color-tertiary);
+	--mtrl-sys-color-scrim: var(--md-sys-color-scrim);
+	--mtrl-sys-color-shadow: var(--md-sys-color-scrim);
+	--mtrl-sys-shape-corner-none: var(--md-sys-shape-corner-none);
+	--mtrl-sys-shape-corner-extra-small: var(--md-sys-shape-corner-xs);
+	--mtrl-sys-shape-corner-small: var(--md-sys-shape-corner-sm);
+	--mtrl-sys-shape-corner-medium: var(--md-sys-shape-corner-md);
+	--mtrl-sys-shape-corner-large: var(--md-sys-shape-corner-lg);
+	--mtrl-sys-shape-corner-large-increased: 20px;
+	--mtrl-sys-shape-corner-extra-large: var(--md-sys-shape-corner-xl);
+	--mtrl-sys-shape-corner-extra-large-increased: 32px;
+	--mtrl-sys-shape-corner-extra-extra-large: 48px;
+	--mtrl-sys-shape-corner-full: var(--md-sys-shape-corner-full);
+	--mtrl-sys-elevation-level1: var(--md-sys-elevation-level1);
+	--mtrl-sys-elevation-level2: var(--md-sys-elevation-level2);
+	--mtrl-sys-elevation-level3: var(--md-sys-elevation-level3);
+	--mtrl-sys-elevation-level4: var(--md-sys-elevation-level4);
+	--mtrl-sys-elevation-level5: var(--md-sys-elevation-level5);
+}
+
 @theme inline {
+	--font-sans: Roboto, 'Helvetica Neue', system-ui, sans-serif;
 	--font-mono: 'JetBrains Mono Variable', monospace;
 	/*
 	 * The M3 roles, usable directly: `bg-surface-container-high`,
@@ -432,27 +490,43 @@
 	--color-foreground: var(--foreground);
 	--color-background: var(--background);
 	/*
-	 * The radius ladder, derived from `--radius` (2px). The multipliers are NOT
-	 * shadcn's defaults (0.6/0.8/1/1.4/1.8/2.2/2.6): at a 2px base those produce
-	 * 1.2/1.6/2/2.8/3.6/4.4/5.2px, and a 1.2px corner is a sub-pixel smear that
-	 * renders differently on every DPR. The ladder is instead pinned to whole
-	 * pixels so each step is a real, visible edge:
+	 * The radius ladder, pinned to the M3 shape scale above (owner decision
+	 * 2026-12-30; was a compressed 2px-based ladder for the retired boxy look):
 	 *
-	 *   sm 2px   md 2px   lg 4px   xl 6px   2xl 8px   3xl 10px   4xl 12px
+	 *   sm 8px   md 12px   lg 16px   xl 28px   2xl 28px   3xl 32px   4xl 48px
 	 *
-	 * `rounded-none` (0) is untouched and is what the generated shadcn controls
-	 * already use, so buttons, inputs and checkboxes stay perfectly square.
+	 * `rounded-none` (0) is untouched for the few square-by-meaning surfaces.
 	 */
-	--radius-sm: calc(var(--radius) * 1);
-	--radius-md: calc(var(--radius) * 1);
-	--radius-lg: calc(var(--radius) * 2);
-	--radius-xl: calc(var(--radius) * 3);
-	--radius-2xl: calc(var(--radius) * 4);
-	--radius-3xl: calc(var(--radius) * 5);
-	--radius-4xl: calc(var(--radius) * 6);
+	--radius-sm: 8px;
+	--radius-md: 12px;
+	--radius-lg: 16px;
+	--radius-xl: 28px;
+	--radius-2xl: 28px;
+	--radius-3xl: 32px;
+	--radius-4xl: 48px;
 }
 
 @layer base {
+	/*
+	 * Status-bar inset for the app shell. Capacitor's SystemBars in "native" mode
+	 * pads the decor view only on old WebViews; on modern ones it passes insets
+	 * through with zero padding (`shouldPassthroughInsets`), so the shell insets
+	 * itself. max() of the injected var and env() covers css/native modes across
+	 * WebView versions without ever double-padding (old WebViews zero the insets
+	 * they pass through, so both terms are 0 there and native padding applies).
+	 */
+	.app-shell {
+		padding-top: max(var(--safe-area-inset-top, 0px), env(safe-area-inset-top));
+	}
+	/*
+	 * Material's native <dialog> centers via margin:auto, but computed margins
+	 * land at 16px in this WebView (device-verified 2026-12-30), anchoring
+	 * dialogs to the top. Re-assert auto margins through the dialog part.
+	 */
+	m-dialog::part(dialog) {
+		margin-top: auto;
+		margin-bottom: auto;
+	}
 	* {
 		@apply border-border outline-ring/50;
 	}
@@ -467,7 +541,7 @@
 		overflow-wrap: break-word;
 	}
 	html {
-		@apply font-mono;
+		@apply font-sans;
 		/* The theme switch toggles a class on <html>; without this the UA
 		   stylesheet keeps painting scrollbars and form controls light. */
 		color-scheme: light;

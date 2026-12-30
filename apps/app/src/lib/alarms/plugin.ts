@@ -4,12 +4,34 @@ import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 /** The notification permission, as the native side reports it. */
 export type IkoroNotifications = 'granted' | 'denied' | 'prompt';
 
-/** The events the native plugin emits. Each carries only the taskId. */
-export type IkoroAlarmEvent = 'alarmRinging' | 'alarmDismissed' | 'alarmSnoozed';
+/** The events the native plugin emits. */
+export type IkoroAlarmEvent =
+	| 'alarmRinging'
+	| 'alarmDismissed'
+	| 'alarmSnoozed'
+	| 'alarmTimedOut'
+	| 'alarmTimeChanged';
 
 /** The payload every alarm event carries. */
 export interface IkoroAlarmEventPayload {
 	taskId: string;
+}
+
+/** `alarmSnoozed` adds the new trigger instant (ISO UTC). */
+export interface IkoroAlarmSnoozedPayload extends IkoroAlarmEventPayload {
+	at?: string;
+}
+
+/** `alarmTimedOut`: the ring timeout expired and native silenced the alarm. */
+export interface IkoroAlarmTimedOutPayload extends IkoroAlarmEventPayload {}
+
+/** Event name -> payload, so `addListener` narrows each event's data. */
+export interface IkoroAlarmEventPayloadMap {
+	alarmRinging: IkoroAlarmEventPayload;
+	alarmDismissed: IkoroAlarmEventPayload;
+	alarmSnoozed: IkoroAlarmSnoozedPayload;
+	alarmTimedOut: IkoroAlarmTimedOutPayload;
+	alarmTimeChanged: IkoroAlarmEventPayload;
 }
 
 /** What `checkStatus()` answers — the whole "can this device promise an alarm?" picture. */
@@ -70,12 +92,16 @@ export interface IkoroAlarmPlugin {
 	getSnoozeMinutes(): Promise<{ minutes: number }>;
 	/** Resolves with the stored value -- anything outside 2/5/10/15 falls back to 5, so read the echo, not the input. */
 	setSnoozeMinutes(options: { minutes: number }): Promise<{ minutes: number }>;
+	/** The user's chosen ring timeout, in minutes. */
+	getSilenceAfter(): Promise<{ minutes: number }>;
+	/** Set the ring timeout; resolves with the stored value, so read the echo, not the input. */
+	setSilenceAfter(options: { minutes: number }): Promise<{ minutes: number }>;
 	/** Answer a ringing alarm from the web UI: in the foreground Android refuses the full-screen takeover, leaving the overlay as the only control. */
 	snooze(options: { id: number; taskId: string; title?: string }): Promise<void>;
 	dismiss(options: { id: number; taskId: string; title?: string }): Promise<void>;
-	addListener(
-		eventName: IkoroAlarmEvent,
-		listener: (payload: IkoroAlarmEventPayload) => void
+	addListener<E extends IkoroAlarmEvent>(
+		eventName: E,
+		listener: (payload: IkoroAlarmEventPayloadMap[E]) => void
 	): Promise<PluginListenerHandle>;
 }
 

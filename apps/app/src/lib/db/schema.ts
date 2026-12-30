@@ -7,6 +7,15 @@ import { createReactiveDB } from 'svelte-idb/svelte';
 
 export type Priority = 0 | 1 | 2 | 3; // 0 none · 1 low · 2 medium · 3 high
 
+/** Custom repeat interval; `byDay` uses 0=Sunday..6=Saturday and applies to `unit: 'week'`. */
+export interface CustomRepeat {
+	every: number; // integer >= 1
+	unit: 'day' | 'week' | 'month';
+	byDay?: number[];
+}
+
+export type Repeat = 'daily' | 'weekdays' | 'weekly' | 'monthly' | CustomRepeat;
+
 export interface TaskList {
 	id: string; // crypto.randomUUID()
 	name: string;
@@ -28,7 +37,7 @@ export interface Task {
 	dueTime: string | null; // HH:mm — LOCAL ONLY (Google's API discards time)
 	priority: Priority;
 	parentId: string | null; // subtasks reserved (v1.1)
-	repeat: null | 'daily' | 'weekdays' | 'weekly' | 'monthly'; // reserved (v1.1)
+	repeat: Repeat | null;
 	completedAt: string | null;
 	alarmAt: string | null; // ISO — the instant the alarm should fire
 	alarmId: string | null; // platform id returned by the scheduler
@@ -56,7 +65,7 @@ export interface TaskInput {
 	dueTime?: string | null;
 	priority?: Priority;
 	parentId?: string | null;
-	repeat?: null | 'daily' | 'weekdays' | 'weekly' | 'monthly';
+	repeat?: Repeat | null;
 	alarmAt?: string | null;
 	/** Optional task colour -- see `Task.color`. */
 	color?: string | null;

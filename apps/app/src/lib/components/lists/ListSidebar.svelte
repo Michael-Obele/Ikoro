@@ -9,13 +9,10 @@
 	import CalendarClock from 'lucide-svelte/icons/calendar-clock';
 	import CalendarDays from 'lucide-svelte/icons/calendar-days';
 	import CheckCheck from 'lucide-svelte/icons/check-check';
+	import Search from 'lucide-svelte/icons/search';
 	import SettingsIcon from 'lucide-svelte/icons/settings';
-	import Plus from 'lucide-svelte/icons/plus';
-	import MoreHorizontal from 'lucide-svelte/icons/more-horizontal';
-	import Trash2 from 'lucide-svelte/icons/trash-2';
-	import Pencil from 'lucide-svelte/icons/pencil';
-	import Button from '$lib/components/ui/button/button.svelte';
-	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
+	import { Button, IconButton, Menu, MenuItem } from 'material/svelte';
+	import { iconSvg } from '#lib/icon-markup';
 	import ThemeToggle from '$lib/components/theme/ThemeToggle.svelte';
 	import ListDialog from './ListDialog.svelte';
 	import { liveListById, liveLists } from '$lib/stores/view';
@@ -25,17 +22,20 @@
 
 	let dialog = $state<'create' | 'rename' | 'delete'>('create');
 	let dialogListId = $state<string | null>(null);
+	let menuOpeners = $state<Record<string, { readonly element: HTMLElement | null }>>({});
 	// Visibility is tracked apart from `dialog`: 'create' is a mode, not "closed".
 	let dialogOpen = $state(false);
 
 	const lists = $derived(liveLists());
 	const path = $derived(page.url.pathname);
 
-	// Pulled out of VIEWS so the drawer can render it below the lists.
+	// Pulled out of VIEWS so the drawer can render them below the lists.
 	const CALENDAR = { href: '/calendar', label: 'Calendar', icon: CalendarDays } as const;
+	const SEARCH = { href: '/search', label: 'Search', icon: Search } as const;
 
 	const VIEWS = [
 		{ href: '/today', label: 'Today', icon: CalendarClock },
+		SEARCH,
 		{ href: '/upcoming', label: 'Upcoming', icon: CalendarDays },
 		CALENDAR,
 		{ href: '/done', label: 'Done', icon: CheckCheck }
@@ -62,19 +62,26 @@
 		}
 		if (result.created) void goto(`/lists/${result.created}`);
 	}
+
+	function onMenuSelect(event: CustomEvent<{ value: string }>, id: string) {
+		if (event.detail.value === 'rename') openDialog('rename', id);
+		if (event.detail.value === 'delete') openDialog('delete', id);
+	}
 </script>
 
 {#snippet navRow(item: NavItem)}
 	<li>
-		<!-- Same indicator language as the phone's bottom bar: 2px bar plus a tinted row. -->
+		<!-- Same indicator language as the phone's bottom bar: secondary-container pill. -->
 		<a
 			href={item.href}
 			aria-current={isActive(item.href) ? 'page' : undefined}
-			class="flex items-center gap-2.5 border-l-2 border-transparent px-2 py-1.5 text-sm transition-colors
-			       hover:bg-accent/60 data-[active=true]:border-primary data-[active=true]:bg-accent data-[active=true]:font-medium"
+			class="flex min-h-12 items-center gap-3 rounded-full px-3 text-sm transition-colors
+			       hover:bg-accent/60 data-[active=true]:bg-secondary-container data-[active=true]:font-medium data-[active=true]:text-on-secondary-container"
 			data-active={isActive(item.href)}
 		>
-			<item.icon class="size-4 shrink-0 opacity-70" />
+			<span class="inline-flex size-5 shrink-0 items-center justify-center opacity-70">
+				<item.icon class="size-5" />
+			</span>
 			{item.label}
 		</a>
 	</li>
@@ -84,13 +91,12 @@
 	<div class="flex items-center justify-between px-2 {variant === 'sidebar' ? 'mt-5' : ''}">
 		<span class="text-xs font-medium tracking-wide text-muted-foreground uppercase">Lists</span>
 		<Button
-			variant="ghost"
-			size="icon-sm"
-			aria-label="New list"
+			variant="text"
+			size="m"
+			icon={iconSvg('plus')}
+			ariaLabel="New list"
 			onclick={() => openDialog('create', null)}
-		>
-			<Plus class="size-4" />
-		</Button>
+		/>
 	</div>
 
 	<ul class="mt-1 grid gap-0.5">
@@ -99,42 +105,37 @@
 				<a
 					href="/lists/{list.id}"
 					aria-current={path === `/lists/${list.id}` ? 'page' : undefined}
-					class="flex min-w-0 flex-1 items-center gap-2.5 border-l-2 border-transparent px-2 py-1.5 text-sm transition-colors
-					       hover:bg-accent/60 data-[active=true]:border-primary data-[active=true]:bg-accent data-[active=true]:font-medium"
+					class="flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-full px-3 text-sm transition-colors
+					       hover:bg-accent/60 data-[active=true]:bg-secondary-container data-[active=true]:font-medium data-[active=true]:text-on-secondary-container"
 					data-active={path === `/lists/${list.id}`}
 				>
-					<ListIcon class="size-4 shrink-0 opacity-70" />
+					<span class="inline-flex size-5 shrink-0 items-center justify-center opacity-70">
+						<ListIcon class="size-5" />
+					</span>
 					<span class="truncate">{list.name}</span>
 				</a>
 
-				<DropdownMenu.Root>
-					<DropdownMenu.Trigger>
-						{#snippet child({ props })}
-							<Button
-								variant="ghost"
-								size="icon-sm"
-								class="pointer-fine:opacity-0 transition-opacity pointer-fine:group-hover:opacity-100 focus-visible:opacity-100"
-								aria-label="Actions for {list.name}"
-								{...props}
-							>
-								<MoreHorizontal class="size-4" />
-							</Button>
-						{/snippet}
-					</DropdownMenu.Trigger>
-					<DropdownMenu.Content align="end">
-						<DropdownMenu.Item onclick={() => openDialog('rename', list.id)}>
-							<Pencil class="size-4" /> Rename
-						</DropdownMenu.Item>
-						<DropdownMenu.Item variant="destructive" onclick={() => openDialog('delete', list.id)}>
-							<Trash2 class="size-4" /> Delete
-						</DropdownMenu.Item>
-					</DropdownMenu.Content>
-				</DropdownMenu.Root>
+				<IconButton
+					bind:this={menuOpeners[list.id]}
+					size="m"
+					width="narrow"
+					icon={iconSvg('ellipsis')}
+					ariaLabel="Actions for {list.name}"
+					class="transition-opacity focus-visible:opacity-100 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100"
+				/>
+				<Menu
+					anchor={menuOpeners[list.id]?.element ?? undefined}
+					position="bottom-end"
+					onselect={(e) => onMenuSelect(e, list.id)}
+				>
+					<MenuItem value="rename" icon={iconSvg('pencil')}>Rename</MenuItem>
+					<MenuItem value="delete" icon={iconSvg('trash-2')}>Delete</MenuItem>
+				</Menu>
 			</li>
 		{/each}
 
 		{#if lists.length === 0}
-			<li class="px-2 py-1.5 text-xs text-muted-foreground">No lists yet</li>
+			<li class="px-3 py-1.5 text-sm text-muted-foreground">No lists yet</li>
 		{/if}
 	</ul>
 {/snippet}
@@ -162,9 +163,10 @@
 
 	{@render listsSection()}
 
-	<!-- Settings and Calendar have no bottom-bar slot, so the drawer carries them. -->
+	<!-- Settings, Search and Calendar have no bottom-bar slot, so the drawer carries them. -->
 	{#if variant === 'drawer'}
 		<ul class="mt-5 grid gap-0.5">
+			{@render navRow(SEARCH)}
 			{@render navRow(CALENDAR)}
 			{@render navRow(SETTINGS)}
 		</ul>

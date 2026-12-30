@@ -5,9 +5,8 @@
 	 */
 	import { PersistedState } from 'runed';
 	import { App as CapApp } from '@capacitor/app';
-	import BatteryWarning from 'lucide-svelte/icons/battery-warning';
-	import X from 'lucide-svelte/icons/x';
-	import Button from '$lib/components/ui/button/button.svelte';
+	import { Button, IconButton } from 'material/svelte';
+	import { iconSvg } from '#lib/icon-markup';
 	import {
 		batteryStatus,
 		openBatterySaverSettings,
@@ -52,17 +51,18 @@
 
 {#if visible}
 	<div
-		class="flex items-start gap-3 border-b bg-amber-50 px-4 py-2.5 text-sm text-amber-950 dark:bg-amber-950/30 dark:text-amber-100"
+		class="flex items-start gap-3 border-b bg-tertiary-container px-4 py-2.5 text-sm text-on-tertiary-container"
 		role="status"
 	>
-		<BatteryWarning class="mt-0.5 size-4 shrink-0" />
+		<span class="mt-0.5 shrink-0" aria-hidden="true">{@html iconSvg('battery-warning', 2, 16)}</span>
 
 		<div class="flex-1">
 			{#if saverOn}
 				<p>Battery saver is on — it can hold your reminders back or delay them.</p>
 				<Button
-					variant="link"
-					class="h-auto p-0 text-sm underline underline-offset-4"
+					variant="text"
+					size="s"
+					class="[--mtrl-button-text-color:var(--md-sys-color-on-tertiary-container)]"
 					onclick={() => void openBatterySaverSettings()}
 				>
 					Open battery saver settings
@@ -75,8 +75,9 @@
 					alarms ring on time.
 				</p>
 				<Button
-					variant="link"
-					class="h-auto p-0 text-sm underline underline-offset-4"
+					variant="text"
+					size="s"
+					class="[--mtrl-button-text-color:var(--md-sys-color-on-tertiary-container)]"
 					onclick={() => void requestBatteryExemption()}
 				>
 					Allow in battery settings
@@ -84,14 +85,12 @@
 			{/if}
 		</div>
 
-		<Button
-			variant="ghost"
-			size="icon"
-			class="size-6 shrink-0"
-			aria-label="Dismiss"
+		<IconButton
+			ariaLabel="Dismiss"
+			icon={iconSvg('x')}
+			size="s"
+			class="[--mtrl-icon-button-standard-color:var(--md-sys-color-on-tertiary-container)]"
 			onclick={() => (dismissed.current = signature)}
-		>
-			<X class="size-3.5" />
-		</Button>
+		/>
 	</div>
 {/if}

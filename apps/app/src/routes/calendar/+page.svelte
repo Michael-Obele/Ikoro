@@ -1,6 +1,7 @@
 <script lang="ts">
 	/** Read-only month calendar. Dots mark days with open top-level tasks; tap a day to list them. */
-	import Button from '$lib/components/ui/button/button.svelte';
+	import { Button } from 'material/svelte';
+	import { iconSvg } from '#lib/icon-markup';
 	import TaskGroup from '$lib/components/task/TaskGroup.svelte';
 	import TaskSheet from '$lib/components/task/TaskSheet.svelte';
 	import type { Task } from '$lib/db/schema';
@@ -82,15 +83,27 @@
 	<header class="mb-3 flex items-center justify-between gap-2">
 		<h1 class="text-xl font-semibold tracking-tight">{label}</h1>
 		<div class="flex items-center gap-1">
-			<Button variant="ghost" size="icon-sm" aria-label="Previous month" onclick={prev}>‹</Button>
-			<Button variant="ghost" size="sm" onclick={goToday}>Today</Button>
-			<Button variant="ghost" size="icon-sm" aria-label="Next month" onclick={next}>›</Button>
+			<Button
+				variant="text"
+				dir="rtl"
+				icon={iconSvg('chevron-right')}
+				iconDirectional
+				ariaLabel="Previous month"
+				onclick={prev}
+			/>
+			<Button variant="text" onclick={goToday}>Today</Button>
+			<Button
+				variant="text"
+				icon={iconSvg('chevron-right')}
+				ariaLabel="Next month"
+				onclick={next}
+			/>
 		</div>
 	</header>
 
 	<div class="grid grid-cols-7 gap-1">
 		{#each WEEKDAYS as day (day)}
-			<span class="py-1 text-center text-[0.6875rem] uppercase text-muted-foreground">{day}</span>
+			<span class="py-1 text-center text-xs text-muted-foreground uppercase">{day}</span>
 		{/each}
 	</div>
 
@@ -104,9 +117,11 @@
 				type="button"
 				aria-pressed={isSelected}
 				aria-current={isToday ? 'date' : undefined}
-				aria-label="{formatDayHeading(day)}{count > 0 ? `, ${count} ${count === 1 ? 'task' : 'tasks'}` : ''}"
+				aria-label="{formatDayHeading(day)}{count > 0
+					? `, ${count} ${count === 1 ? 'task' : 'tasks'}`
+					: ''}"
 				onclick={() => (selected = day)}
-				class="flex aspect-square min-h-11 flex-col items-center justify-center gap-1 rounded-xs text-sm transition-colors hover:bg-accent/60 {isSelected
+				class="flex aspect-square min-h-12 flex-col items-center justify-center gap-1 rounded-full text-sm transition-colors hover:bg-accent/60 {isSelected
 					? 'bg-primary text-primary-foreground'
 					: outside
 						? 'text-muted-foreground/60'

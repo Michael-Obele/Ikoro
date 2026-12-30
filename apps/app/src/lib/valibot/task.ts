@@ -36,6 +36,22 @@ export const dueTimeSchema = v.nullable(v.pipe(v.string(), v.regex(/^([01]\d|2[0
 
 export const prioritySchema = v.picklist([0, 1, 2, 3]);
 
+/** Specific weekdays use 0=Sunday..6=Saturday, matching `lib/utils/recurrence.ts`. */
+export const customRepeatSchema = v.strictObject({
+	every: v.pipe(v.number(), v.integer(), v.safeInteger(), v.minValue(1)),
+	unit: v.picklist(['day', 'week', 'month']),
+	byDay: v.optional(
+		v.pipe(
+			v.array(v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(6))),
+			v.minLength(1)
+		)
+	)
+});
+
+export const repeatSchema = v.nullable(
+	v.union([v.picklist(['daily', 'weekdays', 'weekly', 'monthly']), customRepeatSchema])
+);
+
 export const taskSchema = v.object({
 	title: titleSchema,
 	notes: notesSchema,
@@ -87,6 +103,7 @@ export const exportSchema = v.object({
 			// USER DATA, unlike the device-scoped fields: optional so older backups still parse.
 			parentId: v.optional(v.nullable(v.string())),
 			color: v.optional(v.nullable(v.string())),
+			repeat: v.optional(repeatSchema),
 			updatedAt: v.pipe(v.string(), v.isoTimestamp())
 		})
 	)

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as v from 'valibot';
-import { exportSchema, taskInputSchema, taskSchema } from '#lib/valibot/task';
+import { exportSchema, repeatSchema, taskInputSchema, taskSchema } from '#lib/valibot/task';
 
 /** Guards the schemas' bounds -- 1024/8192 are Google's own title and notes caps, so import stays lossless. */
 
@@ -113,11 +113,84 @@ describe('exportSchema', () => {
 		expect(v.safeParse(exportSchema, envelope).success).toBe(true);
 	});
 
+	it('accepts an optional repeat value and rejects an unknown one', () => {
+		expect(
+			v.safeParse(exportSchema, {
+				...envelope,
+				tasks: [{ ...envelope.tasks[0], repeat: 'weekdays' }]
+			}).success
+		).toBe(true);
+		expect(
+			v.safeParse(exportSchema, {
+				...envelope,
+				tasks: [{ ...envelope.tasks[0], repeat: 'hourly' }]
+			}).success
+		).toBe(false);
+	});
+
 	it('rejects a future schemaVersion', () => {
 		expect(v.safeParse(exportSchema, { ...envelope, schemaVersion: 2 }).success).toBe(false);
 	});
 
 	it('rejects a foreign app id', () => {
 		expect(v.safeParse(exportSchema, { ...envelope, app: 'something-else' }).success).toBe(false);
+	});
+
+	it('round-trips a custom repeat object inside the backup envelope', () => {
+		const rule = { every: 2, unit: 'week', byDay: [1, 3, 5] };
+		const result = v.safeParse(exportSchema, {
+			...envelope,
+			tasks: [{ ...envelope.tasks[0], repeat: rule }]
+		});
+		expect(result.success).toBe(true);
+		if (result.success) expect(result.output.tasks[0].repeat).toEqual(rule);
+	});
+
+	it('reports the exact field path for an invalid custom repeat', () => {
+		const result = v.safeParse(exportSchema, {
+			...envelope,
+			tasks: [{ ...envelope.tasks[0], repeat: { every: 0, unit: 'week' } }]
+		});
+		expect(result.success).toBe(false);
+		if (!result.success) {
+			expect(result.issues.map((i) => i.path?.map((s) => String(s.key)).join('.')).join(' ')).toMatch(
+				/repeat\.every/
+			);
+		}
+	});
+});
+
+describe('repeatSchema', () => {
+	it('accepts null and the four legacy values', () => {
+		for (const rule of [null, 'daily', 'weekdays', 'weekly', 'monthly']) {
+			expect(v.safeParse(repeatSchema, rule).success).toBe(true);
+		}
+	});
+
+	it('accepts valid custom repeats', () => {
+		expect(v.safeParse(repeatSchema, { every: 1, unit: 'day' }).success).toBe(true);
+		expect(v.safeParse(repeatSchema, { every: 2, unit: 'week', byDay: [0, 1, 6] }).success).toBe(
+			true
+		);
+		expect(v.safeParse(repeatSchema, { every: 3, unit: 'month' }).success).toBe(true);
+	});
+
+	it('rejects invalid interval, unit, weekdays and extra keys', () => {
+		const invalid = [
+			{ every: 0, unit: 'day' },
+			{ every: -1, unit: 'week' },
+			{ every: 1.5, unit: 'day' },
+			{ every: 2 ** 53, unit: 'day' },
+			{ every: 2, unit: 'year' },
+			{ every: 2, unit: 'week', byDay: [] },
+			{ every: 2, unit: 'week', byDay: [7] },
+			{ every: 2, unit: 'week', byDay: [-1] },
+			{ every: 2, unit: 'week', byDay: [1.5] },
+			{ every: 2, unit: 'day', alarmId: '12345' },
+			'hourly'
+		];
+		for (const rule of invalid) {
+			expect(v.safeParse(repeatSchema, rule).success).toBe(false);
+		}
 	});
 });

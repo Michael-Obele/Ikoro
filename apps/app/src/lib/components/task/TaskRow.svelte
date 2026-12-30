@@ -1,8 +1,9 @@
 <script lang="ts">
 	/** One row in a task list, plus the nested rows when handed subtasks. */
 	// Svelte 5 has no `<self>`: a recursive component imports its own file.
+	import { onDestroy } from 'svelte';
 	import Self from './TaskRow.svelte';
-	import Checkbox from '$lib/components/ui/checkbox/checkbox.svelte';
+	import { Checkbox } from 'material/svelte';
 	import BellRing from 'lucide-svelte/icons/bell-ring';
 	import ChevronRight from 'lucide-svelte/icons/chevron-right';
 	import { completeTask } from '$lib/tasks/complete';
@@ -41,7 +42,7 @@
 	/** Why the last toggle refused, shown under the title — an uncaught throw looks like a dead checkbox. */
 	let blocked = $state<string | null>(null);
 	let blockedTimer: ReturnType<typeof setTimeout> | undefined;
-	$effect(() => () => clearTimeout(blockedTimer));
+	onDestroy(() => clearTimeout(blockedTimer));
 
 	async function toggle() {
 		try {
@@ -74,7 +75,7 @@
 </script>
 
 <div
-	class="group relative flex items-center gap-1 border-b border-outline-variant/40 px-1 transition-colors last:border-b-0 hover:bg-accent/50 data-[completed=true]:opacity-55"
+	class="group relative flex min-h-14 items-center gap-1 border-b border-outline-variant/40 px-1 transition-colors last:border-b-0 hover:bg-accent/50 data-[completed=true]:opacity-55"
 	data-completed={completed}
 >
 	<!--
@@ -90,19 +91,16 @@
 		></span>
 	{/if}
 
-	<!--
-		The 44x44 label is the tap target: the generated Checkbox is 16px with a ~40x32 hit
-		area. `-my-1` keeps the row from growing to 44px tall.
-	-->
+	<!-- 48dp tap target; `-my-1` keeps it from growing the row. -->
 	<label
-		class="-my-1 flex size-11 shrink-0 cursor-pointer items-center justify-center {indent
+		class="-my-1 flex size-12 shrink-0 cursor-pointer items-center justify-center {indent
 			? 'ml-9'
 			: ''}"
 	>
 		<Checkbox
 			checked={completed}
-			onCheckedChange={toggle}
-			aria-label={completed ? `Mark "${task.title}" as not done` : `Mark "${task.title}" as done`}
+			onchange={() => toggle()}
+			ariaLabel={completed ? `Mark "${task.title}" as not done` : `Mark "${task.title}" as done`}
 		/>
 	</label>
 
@@ -111,19 +109,19 @@
 		class="flex min-w-0 flex-1 flex-col items-start gap-0.5 py-2.5 pr-2 text-left"
 		onclick={() => onopen?.(task)}
 	>
-		<span class="block w-full truncate text-sm data-[done=true]:line-through" data-done={completed}>
+		<span class="block w-full truncate text-base data-[done=true]:line-through" data-done={completed}>
 			{task.title}
 		</span>
 
 		{#if shownDue}
-			<span class="block text-xs {overdue ? 'font-medium text-error' : 'text-muted-foreground'}">
+			<span class="block text-sm {overdue ? 'font-medium text-error' : 'text-muted-foreground'}">
 				{shownDue}
 			</span>
 		{/if}
 
 		{#if blocked}
 			<!-- The refusal, in the row's own words. `role="status"` announces it. -->
-			<span class="block text-xs font-medium text-error" role="status">{blocked}</span>
+			<span class="block text-sm font-medium text-error" role="status">{blocked}</span>
 		{/if}
 	</button>
 
@@ -171,7 +169,7 @@
 	{#if subtasks.length > 0}
 		<button
 			type="button"
-			class="-my-1 flex size-11 shrink-0 items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
+			class="-my-1 flex size-12 shrink-0 items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
 			aria-expanded={open}
 			aria-label={open ? 'Collapse subtasks' : 'Expand subtasks'}
 			onclick={() => (open = !open)}

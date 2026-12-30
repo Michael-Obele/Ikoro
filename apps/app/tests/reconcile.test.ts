@@ -302,6 +302,23 @@ describe('reconcile — a fired alarm is retired', () => {
 		expect(scheduler.scheduled).toHaveLength(0);
 	});
 
+	it('surfaces a fired repeating alarm as needing completion, not just a silent retire', async () => {
+		await putTask({
+			alarmAt: PAST,
+			alarmId: '42',
+			repeat: 'daily',
+			dueDate: '2026-10-03',
+			dueTime: '11:00'
+		});
+
+		const report = await reconcile({ scheduler, now: NOW });
+
+		expect(report.missed.map((m) => m.taskId)).toEqual(['t1']);
+		expect(report.needsCompletion).toEqual(['t1']);
+		expect((await readTask('t1'))?.alarmFiredAt).toBe(PAST);
+		expect((await readTask('t1'))?.alarmAt).toBeNull();
+	});
+
 	it('keeps the stamp the platform reported at delivery, not the due instant', async () => {
 		const delivered = '2026-10-03T11:00:04.000Z';
 		await putTask({ alarmAt: PAST, alarmId: '42', alarmFiredAt: delivered });

@@ -12,7 +12,9 @@ import android.media.MediaPlayer
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.PowerManager
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -35,6 +37,8 @@ import com.michaelobele.ikoro.R
  * screen are. The notification is the price of staying alive.
  */
 class IkoroAlarmService : Service() {
+    private val handler = Handler(Looper.getMainLooper())
+    private var silenceTimeout: Runnable? = null
     private var player: MediaPlayer? = null
     private var vibrator: Vibrator? = null
 
@@ -66,21 +70,31 @@ class IkoroAlarmService : Service() {
         val taskId = intent.getStringExtra(IkoroAlarms.EXTRA_TASK_ID).orEmpty()
         val title = intent.getStringExtra(IkoroAlarms.EXTRA_TITLE).orEmpty()
         val description = intent.getStringExtra(IkoroAlarms.EXTRA_DESCRIPTION).orEmpty()
-        ringtone = intent.getStringExtra(IkoroAlarms.EXTRA_RINGTONE)
+        val action = intent.action
+        // Only a new ring updates the sound: snooze/dismiss must not wipe it.
+        if (action != ACTION_SNOOZE && action != ACTION_DISMISS) {
+            ringtone = intent.getStringExtra(IkoroAlarms.EXTRA_RINGTONE)
+        }
 
-        when (intent.action) {
+        when (action) {
             ACTION_DISMISS -> {
+                cancelSilenceTimeout()
                 IkoroAlarmPlugin.notifyAlarmEvent(taskId, IkoroAlarmPlugin.EVENT_DISMISSED)
                 stopRinging()
                 return START_NOT_STICKY
             }
 
             ACTION_SNOOZE -> {
+                cancelSilenceTimeout()
                 // Re-arm BEFORE stopping the ring, so a failure to re-arm still
                 // leaves the user with silence rather than a ringing phone they
                 // have already answered.
-                IkoroAlarms.snooze(this, id, taskId, title, ringtone)
-                IkoroAlarmPlugin.notifyAlarmEvent(taskId, IkoroAlarmPlugin.EVENT_SNOOZED)
+                val snoozedAt = IkoroAlarms.snooze(this, id, taskId, title, ringtone)
+                IkoroAlarmPlugin.notifyAlarmEvent(
+                    taskId,
+                    IkoroAlarmPlugin.EVENT_SNOOZED,
+                    snoozedAt,
+                )
                 stopRinging()
                 return START_NOT_STICKY
             }
@@ -93,9 +107,15 @@ class IkoroAlarmService : Service() {
     }
 
     override fun onDestroy() {
+        cancelSilenceTimeout()
         releasePlayer()
         stopVibration()
         super.onDestroy()
+    }
+
+    private fun cancelSilenceTimeout() {
+        silenceTimeout?.let { handler.removeCallbacks(it) }
+        silenceTimeout = null
     }
 
     private fun startRinging(
@@ -104,6 +124,7 @@ class IkoroAlarmService : Service() {
         title: String,
         description: String,
     ) {
+        cancelSilenceTimeout()
         // A second alarm arriving while one is already ringing must not stack a
         // second ringtone on top of the first -- two players at once is louder,
         // and neither of them is independently stoppable.
@@ -118,6 +139,7 @@ class IkoroAlarmService : Service() {
                 if (description.isNotEmpty()) {
                     putExtra(IkoroAlarms.EXTRA_DESCRIPTION, description)
                 }
+                ringtone?.let { putExtra(IkoroAlarms.EXTRA_RINGTONE, it) }
                 flags =
                     Intent.FLAG_ACTIVITY_NEW_TASK or
                     Intent.FLAG_ACTIVITY_CLEAR_TOP or
@@ -162,13 +184,21 @@ class IkoroAlarmService : Service() {
                 // ALERTING one, and Android never launches a full-screen intent
                 // for a non-alerting notification — that single call was why the
                 // ringing screen never appeared and the phone simply sat black
-                // while it rang. The channel already carries no sound and no
-                // vibration, so removing it adds none.
+                // while it rang. The channel has no sound; vibration follows the user setting.
                 .setContentIntent(fullScreen)
                 // THE line that makes this an alarm rather than a banner. Without it the
                 // reminder waits in the shade until the user happens to look.
                 .setFullScreenIntent(fullScreen, true)
-                .build()
+                // Shade controls for the FSI-denied heads-up path.
+                .addAction(
+                    R.drawable.ic_stat_alarm,
+                    getString(R.string.alarm_snooze, AlarmStore.snoozeMinutes(this)),
+                    actionPendingIntent(ACTION_SNOOZE, id, id, taskId, title, description),
+                ).addAction(
+                    R.drawable.ic_stat_alarm,
+                    getString(R.string.alarm_dismiss),
+                    actionPendingIntent(ACTION_DISMISS, id, id.inv(), taskId, title, description),
+                ).build()
 
         // The TWO-argument form, deliberately. Per the Android 14 foreground
         // service types docs, "if the foreground service type is not specified in
@@ -199,7 +229,7 @@ class IkoroAlarmService : Service() {
         ServiceCompat.startForeground(this, id, notification, types)
 
         startPlayer()
-        startVibration()
+        if (shouldVibrate()) startVibration()
 
         // Tell JS it is ringing.
         //
@@ -209,6 +239,14 @@ class IkoroAlarmService : Service() {
         // starts that activity -- so without this line the app rang with no UI
         // anywhere: sound, a shade notification, and nothing to dismiss.
         IkoroAlarmPlugin.notifyAlarmEvent(taskId, IkoroAlarmPlugin.EVENT_RINGING)
+
+        val timeout =
+            Runnable {
+                IkoroAlarmPlugin.notifyAlarmEvent(taskId, IkoroAlarmPlugin.EVENT_TIMED_OUT)
+                stopRinging()
+            }
+        silenceTimeout = timeout
+        handler.postDelayed(timeout, AlarmStore.silenceAfterMinutes(this) * 60_000L)
     }
 
     /**
@@ -218,9 +256,8 @@ class IkoroAlarmService : Service() {
      * does not exist is dropped without an error -- so this is the difference between a ringing
      * alarm and one that reports nothing at all.
      *
-     * IMPORTANCE_HIGH is required for the full-screen intent to be honoured. The sound is
-     * deliberately null and vibration deliberately off: we play the audio and drive the vibrator
-     * ourselves, and a channel that also beeped would double every alarm.
+     * IMPORTANCE_HIGH is required for the full-screen intent to be honoured. Sound is null
+     * because we play audio ourselves; vibration defaults on and the user can switch it off.
      */
     private fun ensureChannel() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -230,7 +267,7 @@ class IkoroAlarmService : Service() {
         val channel = NotificationChannel(CHANNEL_ID, "Alarms", NotificationManager.IMPORTANCE_HIGH)
         channel.description = "Alarms that are ringing"
         channel.setSound(null, null)
-        channel.enableVibration(false)
+        channel.enableVibration(true)
         manager.createNotificationChannel(channel)
     }
 
@@ -304,7 +341,7 @@ class IkoroAlarmService : Service() {
         }
     }
 
-    /** Vibrate a repeating pattern until dismissed, on whichever API this device has. */
+    /** Vibrate a repeating pattern until dismissed, unless the channel's vibration is off. */
     @Suppress("DEPRECATION")
     private fun startVibration() {
         try {
@@ -330,14 +367,49 @@ class IkoroAlarmService : Service() {
         }
     }
 
+    private fun shouldVibrate(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return true
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        return manager.getNotificationChannel(CHANNEL_ID)?.shouldVibrate() ?: true
+    }
+
+    private fun actionPendingIntent(
+        action: String,
+        requestCode: Int,
+        id: Int,
+        taskId: String,
+        title: String,
+        description: String,
+    ): PendingIntent {
+        val intent =
+            Intent(this, IkoroAlarmService::class.java).apply {
+                this.action = action
+                putExtra(IkoroAlarms.EXTRA_ID, id)
+                putExtra(IkoroAlarms.EXTRA_TASK_ID, taskId)
+                putExtra(IkoroAlarms.EXTRA_TITLE, title)
+                if (description.isNotEmpty()) {
+                    putExtra(IkoroAlarms.EXTRA_DESCRIPTION, description)
+                }
+                ringtone?.let { putExtra(IkoroAlarms.EXTRA_RINGTONE, it) }
+            }
+        return PendingIntent.getService(
+            this,
+            requestCode,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
     /**
      * Silence the alarm and tear the service down. Idempotent: the two buttons, the notification
      * swipe and a system kill can all reach it, more than once.
      */
     private fun stopRinging() {
+        cancelSilenceTimeout()
         releasePlayer()
         stopVibration()
         stopForeground(STOP_FOREGROUND_REMOVE)
+        IkoroAlarmActivity.finishShowing()
         stopSelf()
     }
 

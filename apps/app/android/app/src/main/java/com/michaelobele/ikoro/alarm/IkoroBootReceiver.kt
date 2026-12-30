@@ -1,5 +1,6 @@
 package com.michaelobele.ikoro.alarm
 
+import android.app.AlarmManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -21,20 +22,28 @@ class IkoroBootReceiver : BroadcastReceiver() {
         context: Context,
         intent: Intent,
     ) {
-        when (intent.action) {
-            // BOOT_COMPLETED, not QUICKBOOT_POWERON: the latter is a
-            // manufacturer-specific extra that does not exist on AOSP.
-            // MY_PACKAGE_REPLACED covers the same loss for an app update, which
-            // also cancels pending alarms.
-            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> {
-                try {
+        val action = intent.action
+        val isSystemChange =
+            action == Intent.ACTION_TIMEZONE_CHANGED || action == Intent.ACTION_TIME_CHANGED
+        if (
+            action == Intent.ACTION_BOOT_COMPLETED ||
+            action == Intent.ACTION_MY_PACKAGE_REPLACED ||
+            action == AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED ||
+            isSystemChange
+        ) {
+            try {
+                if (IkoroAlarms.canScheduleExact(context)) {
                     IkoroAlarms.rescheduleAll(context)
-                } catch (error: Exception) {
-                    // Never let this escape: a crash inside a boot receiver is
-                    // reported against the alarm app at a moment the user cannot
-                    // connect to anything they did.
-                    Log.e(TAG, "could not re-arm alarms after ${intent.action}", error)
                 }
+                if (isSystemChange) {
+                    // AlarmStore has no dueDate/dueTime: ask JS to re-derive alarmAt.
+                    IkoroAlarmPlugin.notifyTimeChanged()
+                }
+            } catch (error: Exception) {
+                // Never let this escape: a crash inside a boot receiver is
+                // reported against the alarm app at a moment the user cannot
+                // connect to anything they did.
+                Log.e(TAG, "could not re-arm alarms after $action", error)
             }
         }
     }

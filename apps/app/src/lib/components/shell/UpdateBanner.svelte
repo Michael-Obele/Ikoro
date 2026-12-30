@@ -5,9 +5,8 @@
 	 */
 	import { PersistedState } from 'runed';
 	import { App as CapApp } from '@capacitor/app';
-	import Download from 'lucide-svelte/icons/download';
-	import X from 'lucide-svelte/icons/x';
-	import Button from '$lib/components/ui/button/button.svelte';
+	import { IconButton } from 'material/svelte';
+	import { iconSvg } from '#lib/icon-markup';
 	import { checkForUpdate, type UpdateInfo } from '$lib/update';
 
 	const VERSION = __IKORO_VERSION__;
@@ -40,10 +39,10 @@
 
 {#if visible && update}
 	<div
-		class="flex items-start gap-3 border-b bg-sky-50 px-4 py-2.5 text-sm text-sky-950 dark:bg-sky-950/30 dark:text-sky-100"
+		class="flex items-start gap-3 border-b bg-secondary-container px-4 py-2.5 text-sm text-on-secondary-container"
 		role="status"
 	>
-		<Download class="mt-0.5 size-4 shrink-0" />
+		<span class="mt-0.5 shrink-0" aria-hidden="true">{@html iconSvg('download', 2, 16)}</span>
 
 		<div class="flex-1">
 			<p>Ikoro {update.tag} is out — you have {VERSION}.</p>
@@ -51,20 +50,18 @@
 				href={update.url}
 				target="_blank"
 				rel="noopener noreferrer"
-				class="inline-block text-sm underline underline-offset-4"
+				class="inline-flex min-h-12 items-center text-sm font-medium underline underline-offset-4"
 			>
 				See what changed
 			</a>
 		</div>
 
-		<Button
-			variant="ghost"
-			size="icon"
-			class="size-6 shrink-0"
-			aria-label="Dismiss"
+		<IconButton
+			ariaLabel="Dismiss"
+			icon={iconSvg('x')}
+			size="s"
+			class="[--mtrl-icon-button-standard-color:var(--md-sys-color-on-secondary-container)]"
 			onclick={() => update && (dismissed.current = update.tag)}
-		>
-			<X class="size-3.5" />
-		</Button>
+		/>
 	</div>
 {/if}

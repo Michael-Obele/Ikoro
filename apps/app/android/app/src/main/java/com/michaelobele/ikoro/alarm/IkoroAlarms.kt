@@ -141,7 +141,7 @@ internal object IkoroAlarms {
      *
      * Snooze is a re-arm, not a second alarm: it reuses the same id, so the new alarm replaces the
      * old one in both AlarmManager and the store and a snoozed task can never end up with two
-     * pending alarms.
+     * pending alarms. Returns the new trigger instant, or null if exact permission refused it.
      */
     fun snooze(
         context: Context,
@@ -149,15 +149,10 @@ internal object IkoroAlarms {
         taskId: String,
         title: String,
         ringtone: String? = null,
-    ) {
-        schedule(
-            context,
-            id,
-            taskId,
-            title,
-            System.currentTimeMillis() + snoozeMillis(context),
-            ringtone,
-        )
+    ): Long? {
+        val triggerAtMillis = System.currentTimeMillis() + snoozeMillis(context)
+        if (!schedule(context, id, taskId, title, triggerAtMillis, ringtone)) return null
+        return triggerAtMillis
     }
 
     private fun alarmManager(context: Context): AlarmManager =

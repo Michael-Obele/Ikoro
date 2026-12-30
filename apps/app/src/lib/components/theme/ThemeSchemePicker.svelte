@@ -60,7 +60,7 @@
 			{@const selected = current === option.id}
 			<label
 				title={option.description}
-				class="relative flex cursor-pointer flex-col gap-2 rounded-xs border-2 p-1.5 outline-none transition-[border-color,box-shadow] has-focus-visible:border-ring has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50 {selected
+				class="relative flex cursor-pointer flex-col gap-2 rounded-md border-2 p-1.5 outline-none transition-[border-color,box-shadow] has-focus-visible:border-ring has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50 {selected
 					? 'border-primary'
 					: 'border-input hover:border-foreground'}"
 			>
@@ -83,7 +83,7 @@
 				-->
 				<span
 					aria-hidden="true"
-					class="block overflow-hidden rounded-xs border"
+					class="block overflow-hidden rounded-md border"
 					style={option.preview
 						? `background:${option.preview.surface};border-color:${option.preview.outline}`
 						: `background:${WALLPAPER_SWATCH};border-color:transparent`}
@@ -110,7 +110,7 @@
 				</span>
 
 				<span class="flex items-center justify-between gap-1 px-0.5 leading-none">
-					<span class="text-xs font-medium">{option.label}</span>
+					<span class="text-sm font-medium">{option.label}</span>
 					{#if selected}
 						<!-- A tick as well as the border: a 2px edge and a colour are lost to colour-blindness. -->
 						<Check class="size-3.5 shrink-0" aria-hidden="true" strokeWidth={3} />
@@ -120,7 +120,7 @@
 		{/each}
 	</div>
 
-	<p class="text-xs text-muted-foreground" aria-live="polite">
+	<p class="text-sm text-muted-foreground" aria-live="polite">
 		{options.find((o) => o.id === current)?.label ?? 'Crimson'} colour scheme
 	</p>
 </div>

@@ -1,7 +1,8 @@
 <script lang="ts">
 	/** "Add a task" — a ghost row that becomes a one-field form, shared by every screen. */
-	import PlusIcon from 'lucide-svelte/icons/plus';
-	import Input from '$lib/components/ui/input/input.svelte';
+	import { Button, TextField } from 'material/svelte';
+	import { iconSvg } from '#lib/icon-markup';
+	import { tick } from 'svelte';
 	import * as repo from '$lib/db/repo';
 	import { liveLists } from '$lib/stores/view';
 
@@ -17,28 +18,37 @@
 	} = $props();
 
 	let adding = $state(false);
+	let title = $state('');
+	let field = $state<{ element: HTMLElement | null } | null>(null);
 
 	// Already in the user's own order, so "first" is the list they put at the top.
 	const targetListId = $derived(listId ?? liveLists()[0]?.id ?? null);
+
+	// `delegatesFocus: true` on <m-text-field> sends focus() to its inner input.
+	async function open() {
+		adding = true;
+		await tick();
+		field?.element?.focus();
+	}
 
 	// A form because it has an input. `command` is only for input-less actions.
 	async function addTask(event: SubmitEvent) {
 		event.preventDefault();
 		if (!targetListId) return;
-		const form = event.currentTarget as HTMLFormElement;
-		const title = String(new FormData(form).get('title') ?? '').trim();
-		if (!title) return;
-		await repo.createTask({ listId: targetListId, title, dueDate });
-		form.reset();
-		form.querySelector('input')?.focus();
+		const trimmed = title.trim();
+		if (!trimmed) return;
+		await repo.createTask({ listId: targetListId, title: trimmed, dueDate });
+		title = '';
+		field?.element?.focus();
 	}
 
-	/**
-	 * Read the field's own value: this handler is bound to the INPUT, not the form, and
-	 * `new FormData(input)` throws `parameter 1 is not of type 'HTMLFormElement'`.
-	 */
-	function clearAdd(event: FocusEvent) {
-		if ((event.currentTarget as HTMLInputElement).value.trim()) return;
+	function clearAdd() {
+		if (title.trim()) return;
+		collapse();
+	}
+
+	function collapse() {
+		title = '';
 		adding = false;
 	}
 </script>
@@ -46,24 +56,29 @@
 {#if targetListId}
 	{#if adding}
 		<form class="mb-2" onsubmit={addTask}>
-			<Input
+			<TextField
+				bind:this={field}
 				name="title"
-				placeholder="Task title"
-				autofocus
-				onblur={clearAdd}
-				onkeydown={(e) => e.key === 'Escape' && (adding = false)}
+				label="Task title"
+				variant="outlined"
+				bind:value={title}
+				oninput={(event) => (title = event.detail.value)}
+				onfocusout={clearAdd}
+				onkeydown={(e) => e.key === 'Escape' && collapse()}
 			/>
-			<!-- Hidden submit: Enter must submit, and autofocus must land here. -->
+			<!-- Hidden submit: Enter must submit; shadow-DOM Enter behaviour is unverified. -->
 			<button type="submit" class="sr-only" tabindex="-1" aria-hidden="true">Add</button>
 		</form>
 	{:else}
-		<!-- Dashed ghost row: 44px tall, so it matches the rows it produces. -->
-		<button
-			type="button"
-			class="mb-2 flex h-11 w-full items-center gap-2 border border-dashed border-outline-variant px-3 text-sm text-muted-foreground transition-colors hover:border-primary hover:bg-accent/50 hover:text-foreground"
-			onclick={() => (adding = true)}
+		<!-- 48dp: `.mtrl-button--s` = 40px + 4px * --mtrl-density(2), host h-12 matches. -->
+		<Button
+			variant="outlined"
+			size="s"
+			icon={iconSvg('plus')}
+			class="mb-2 h-12 w-full justify-start [--mtrl-density:2] [--mtrl-button-toolbar-min-width:100%]"
+			onclick={open}
 		>
-			<PlusIcon class="size-4 shrink-0" /> {label}
-		</button>
+			{label}
+		</Button>
 	{/if}
 {/if}

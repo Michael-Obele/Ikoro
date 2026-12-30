@@ -4,7 +4,7 @@
 	 * stays until it is run on a real device; steps are in `docs/build/M4-alarm-engine.md`.
 	 * Schedules a real alarm two minutes out through the shipping alarm seam, nothing mocked.
 	 */
-	import Button from '$lib/components/ui/button/button.svelte';
+	import { Button } from 'material/svelte';
 	import { getScheduler, armAlarm } from '$lib/alarms/scheduler';
 	import { hashId } from '$lib/utils/id';
 
@@ -99,9 +99,9 @@
 
 	<div class="mt-6 flex flex-wrap gap-2">
 		<Button onclick={arm} disabled={busy}>Schedule in 2 minutes</Button>
-		<Button variant="outline" onclick={pending} disabled={busy}>Show pending</Button>
-		<Button variant="outline" onclick={cancel} disabled={busy}>Cancel</Button>
-		<Button variant="ghost" onclick={probe} disabled={busy}>Re-probe</Button>
+		<Button variant="outlined" onclick={pending} disabled={busy}>Show pending</Button>
+		<Button variant="outlined" onclick={cancel} disabled={busy}>Cancel</Button>
+		<Button variant="text" onclick={probe} disabled={busy}>Re-probe</Button>
 	</div>
 
 	{#if armedFor}

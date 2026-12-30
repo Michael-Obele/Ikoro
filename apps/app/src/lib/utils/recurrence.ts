@@ -1,4 +1,4 @@
-import type { Task } from '$lib/db/schema';
+import type { CustomRepeat, Task } from '$lib/db/schema';
 
 export type Repeat = NonNullable<Task['repeat']>;
 
@@ -57,12 +57,68 @@ function iso(y: number, m: number, d: number): string {
 	return `${y}-${pad(m)}-${pad(d)}`;
 }
 
-/** Next local `YYYY-MM-DD` for `repeat`; malformed `from` returns unchanged, never throws. */
+function validCustom(repeat: CustomRepeat): boolean {
+	if (!Number.isSafeInteger(repeat.every) || repeat.every < 1) return false;
+	if (repeat.unit !== 'day' && repeat.unit !== 'week' && repeat.unit !== 'month') return false;
+	if (repeat.byDay !== undefined) {
+		if (
+			!Array.isArray(repeat.byDay) ||
+			repeat.byDay.length === 0 ||
+			!repeat.byDay.every((d) => Number.isInteger(d) && d >= 0 && d <= 6)
+		) {
+			return false;
+		}
+	}
+	return true;
+}
+
+function customNext(
+	from: string,
+	y: number,
+	m: number,
+	d: number,
+	days: number,
+	repeat: CustomRepeat
+): string {
+	const { every, unit, byDay } = repeat;
+	if (unit === 'day') {
+		const n = civilFromDays(days + every);
+		return iso(n.y, n.m, n.d);
+	}
+	if (unit === 'month') {
+		const total = y * 12 + (m - 1) + every;
+		const ny = Math.floor(total / 12);
+		const nm = (total % 12) + 1;
+		return iso(ny, nm, Math.min(d, daysInMonth(ny, nm)));
+	}
+	// Sunday-start weeks: candidates in the anchor week, then every `every` weeks.
+	const start = days - dayOfWeek(days);
+	if (!byDay) {
+		const n = civilFromDays(days + 7 * every);
+		return iso(n.y, n.m, n.d);
+	}
+	const targets = [...new Set(byDay)].sort((a, b) => a - b);
+	for (const offset of [0, 7 * every]) {
+		for (const dow of targets) {
+			const candidate = start + offset + dow;
+			if (candidate > days) {
+				const n = civilFromDays(candidate);
+				return iso(n.y, n.m, n.d);
+			}
+		}
+	}
+	return from;
+}
+
+/** Next local `YYYY-MM-DD` for `repeat`; malformed `from` or `repeat` returns unchanged, never throws. */
 export function nextOccurrence(from: string, repeat: Repeat): string {
 	const parsed = parseDay(from);
 	if (!parsed) return from;
 	const { y, m, d } = parsed;
 	const days = daysFromCivil(y, m, d);
+	if (typeof repeat === 'object') {
+		return repeat && validCustom(repeat) ? customNext(from, y, m, d, days, repeat) : from;
+	}
 	if (repeat === 'daily') {
 		const n = civilFromDays(days + 1);
 		return iso(n.y, n.m, n.d);
@@ -78,6 +134,7 @@ export function nextOccurrence(from: string, repeat: Repeat): string {
 		const c = civilFromDays(n);
 		return iso(c.y, c.m, c.d);
 	}
+	if (repeat !== 'monthly') return from;
 	// Monthly: same day next month, clamped to that month's last day.
 	const nm = m === 12 ? 1 : m + 1;
 	const ny = m === 12 ? y + 1 : y;

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import './material-jsdom';
 import 'fake-indexeddb/auto';
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/svelte';
@@ -53,7 +54,19 @@ describe('TaskRow', () => {
 	it('toggles the task exactly once per click, with the task id', async () => {
 		render(TaskRow, { props: { task: fixture() } });
 
-		await fireEvent.click(screen.getByRole('checkbox'));
+		const checkbox = screen.getByLabelText('Mark "Call the dentist" as done');
+		expect((checkbox as unknown as { checked: boolean }).checked).toBe(false);
+		await fireEvent.click(checkbox);
+
+		expect((checkbox as unknown as { checked: boolean }).checked).toBe(true);
+		expect(repo.toggleTask).toHaveBeenCalledTimes(1);
+		expect(repo.toggleTask).toHaveBeenCalledWith('task-1');
+	});
+
+	it('toggles when the 48dp label is clicked', async () => {
+		const { container } = render(TaskRow, { props: { task: fixture() } });
+
+		await fireEvent.click(container.querySelector('label')!);
 
 		expect(repo.toggleTask).toHaveBeenCalledTimes(1);
 		expect(repo.toggleTask).toHaveBeenCalledWith('task-1');
@@ -84,6 +97,10 @@ describe('TaskRow', () => {
 		const title = screen.getByText('Call the dentist');
 		expect(title.getAttribute('data-done')).toBe('true');
 		expect(title.className).toContain('line-through');
+		expect(
+			(screen.getByLabelText('Mark "Call the dentist" as not done') as unknown as { checked: boolean })
+				.checked
+		).toBe(true);
 	});
 
 	it('leaves an open row unmarked', () => {
@@ -95,7 +112,7 @@ describe('TaskRow', () => {
 	it('labels the checkbox with the task it will tick', () => {
 		render(TaskRow, { props: { task: fixture() } });
 
-		expect(screen.getByRole('checkbox').getAttribute('aria-label')).toBe(
+		expect(screen.getByLabelText('Mark "Call the dentist" as done').getAttribute('aria-label')).toBe(
 			'Mark "Call the dentist" as done'
 		);
 	});

@@ -1,8 +1,15 @@
 // @vitest-environment jsdom
+/**
+ * Guards that the "Remind me" control and timepicker read the live row, not the copy it
+ * was opened with, and that a committed clock change still re-arms the platform alarm.
+ */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/svelte';
 import AlarmSheet from '#lib/components/task/AlarmSheet.svelte';
+import * as repo from '#lib/db/repo';
+import { armAlarm } from '#lib/alarms/scheduler';
 import type { Task } from '#lib/db/schema';
+import './material-jsdom';
 
 /** Guards that the "Remind me" control reads the live row, not the copy it was opened with. */
 vi.mock('#lib/db/repo', () => ({ updateTask: vi.fn(async () => {}) }));
@@ -16,7 +23,7 @@ vi.mock('#lib/alarms/scheduler', () => ({
 		ensureReady: vi.fn(),
 		onAction: vi.fn()
 	}),
-	armAlarm: vi.fn(),
+	armAlarm: vi.fn(async () => ({ ok: true, exact: true, platformId: '9' })),
 	BROWSER_LIMITATION: 'Browser only.'
 }));
 vi.mock('#lib/alarms/ringtone', () => ({
@@ -51,9 +58,15 @@ function fixture(overrides: Partial<Task> = {}): Task {
 	};
 }
 
-const timeInput = () => document.querySelector<HTMLInputElement>('input[type="time"]');
+/** Roles live in shadow DOM; the `m-timepicker` host carries the live value property. */
+const timePicker = () => document.querySelector<HTMLElement & { value?: string }>('m-timepicker');
+const remindSwitch = () =>
+	screen.getByLabelText('Remind me') as HTMLElement & { checked?: boolean };
 
-afterEach(cleanup);
+afterEach(() => {
+	cleanup();
+	vi.clearAllMocks();
+});
 
 describe('AlarmSheet — the row is the truth', () => {
 	it('shows the clock from the task, and follows it when the row changes', async () => {
@@ -64,25 +77,52 @@ describe('AlarmSheet — the row is the truth', () => {
 		});
 
 		const { rerender } = render(AlarmSheet, { task: armedTask });
-		expect(timeInput()?.value).toBe('09:00');
+		expect(timePicker()?.value).toBe('09:00');
 
 		await rerender({ task: fixture({ ...armedTask, dueTime: '14:30' }) });
 
-		expect(timeInput()?.value).toBe('14:30');
+		expect(timePicker()?.value).toBe('14:30');
 	});
 
 	it('reflects the store when the alarm is switched on or off from outside', async () => {
 		const off = fixture({ dueTime: '09:00', alarmAt: null, alarmId: null });
 		const { rerender } = render(AlarmSheet, { task: off });
 
-		expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('false');
-		expect(timeInput()).toBeNull();
+		expect(remindSwitch().checked).toBe(false);
+		expect(timePicker()).toBeNull();
 
 		await rerender({
 			task: fixture({ dueTime: '09:00', alarmAt: '2026-11-02T09:00:00.000Z', alarmId: '7' })
 		});
 
-		expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('true');
-		expect(timeInput()?.value).toBe('09:00');
+		expect(remindSwitch().checked).toBe(true);
+		expect(timePicker()?.value).toBe('09:00');
+	});
+
+	it('re-arms when the timepicker commits a new clock', async () => {
+		const future = new Date(Date.now() + 86_400_000);
+		const day = `${future.getFullYear()}-${String(future.getMonth() + 1).padStart(2, '0')}-${String(future.getDate()).padStart(2, '0')}`;
+		const armedTask = fixture({
+			dueDate: day,
+			dueTime: '09:00',
+			alarmAt: new Date(`${day}T09:00:00`).toISOString(),
+			alarmId: '7'
+		});
+
+		render(AlarmSheet, { task: armedTask });
+		const host = timePicker();
+		expect(host).toBeTruthy();
+		// `change` is material's committed-clock event; `oninput` is deliberately not wired.
+		host!.dispatchEvent(
+			new CustomEvent('change', { detail: { value: '14:30' }, bubbles: true })
+		);
+		await new Promise((resolve) => setTimeout(resolve, 320));
+
+		expect(repo.updateTask).toHaveBeenCalledWith('task-1', { dueTime: '14:30' });
+		expect(armAlarm).toHaveBeenCalledTimes(1);
+		expect(repo.updateTask).toHaveBeenCalledWith(
+			'task-1',
+			expect.objectContaining({ alarmAt: new Date(`${day}T14:30:00`).toISOString(), alarmId: '9' })
+		);
 	});
 });

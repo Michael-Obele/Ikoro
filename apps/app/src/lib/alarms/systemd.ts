@@ -107,7 +107,7 @@ WantedBy=timers.target
 `;
 }
 
-/** The `YYYY-MM-DD HH:MM:SS` form systemd's `OnCalendar=` wants, in LOCAL time. */
+/** The `YYYY-MM-DD HH:MM:SS` form systemd's `OnCalendar=` wants, in LOCAL time (not UTC). */
 export function toOnCalendar(iso: string): string {
 	const d = new Date(iso);
 	const pad = (n: number) => String(n).padStart(2, '0');
@@ -115,6 +115,12 @@ export function toOnCalendar(iso: string): string {
 		`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ` +
 		`${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
 	);
+}
+
+/** Explicit local `OnCalendar=` from a task's wall-clock pair, immune to UTC instant drift. */
+export function onCalendarForLocal(dueDate: string | null, dueTime: string | null): string | null {
+	if (!dueDate || !dueTime) return null;
+	return `${dueDate} ${dueTime}:00`;
 }
 
 /** Copy the UI shows when it has to fall back. */

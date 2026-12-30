@@ -176,6 +176,32 @@ internal object AlarmStore {
         return stored
     }
 
+    /** How long an unanswered alarm rings before it silences itself. */
+    val SILENCE_AFTER_CHOICES = setOf(1, 2, 5, 10, 15, 30)
+
+    /** The ring timeout for a device that has never been asked. */
+    const val DEFAULT_SILENCE_AFTER_MINUTES = 5
+
+    private const val KEY_SILENCE_AFTER_MINUTES = "silenceAfterMinutes"
+
+    /** The user's chosen ring timeout, in minutes. */
+    fun silenceAfterMinutes(context: Context): Int =
+        prefs(context)
+            .getInt(KEY_SILENCE_AFTER_MINUTES, DEFAULT_SILENCE_AFTER_MINUTES)
+            .takeIf { it in SILENCE_AFTER_CHOICES }
+            ?: DEFAULT_SILENCE_AFTER_MINUTES
+
+    /** Store [minutes] if it is one of the offered choices; returns what was ACTUALLY stored. */
+    fun setSilenceAfterMinutes(
+        context: Context,
+        minutes: Int,
+    ): Int {
+        val stored =
+            if (minutes in SILENCE_AFTER_CHOICES) minutes else DEFAULT_SILENCE_AFTER_MINUTES
+        prefs(context).edit().putInt(KEY_SILENCE_AFTER_MINUTES, stored).apply()
+        return stored
+    }
+
     @Synchronized
     private fun write(
         context: Context,

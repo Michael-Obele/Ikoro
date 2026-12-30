@@ -46,7 +46,6 @@
 		"prettier": "^3.8.3",
 		"prettier-plugin-svelte": "^4.1.0",
 		"prettier-plugin-tailwindcss": "^0.8.0",
-		"shadcn-svelte": "^1.7.0",
 		"svelte": "^5.56.7",
 		"svelte-check": "^4.6.0",
 		"tailwind-variants": "3.3.1",
@@ -70,6 +69,7 @@
 		"@capacitor/local-notifications": "8.3.1",
 		"@capacitor/share": "^8.0.3",
 		"@capacitor/status-bar": "^8.0.4",
+		"@fontsource/roboto": "^6.0.1",
 		"@ikoro/sync": "workspace:*",
 		"@internationalized/date": "3.12.0",
 		"@lucide/svelte": "^1.63.0",
@@ -77,11 +77,11 @@
 		"@tauri-apps/plugin-notification": "2.5.1",
 		"bits-ui": "2.19.5",
 		"ikoro-dynamic-colors": "workspace:*",
+		"material": "^3.23.22",
 		"runed": "0.37.1",
 		"sv-agentation": "^0.4.0",
 		"svelte-dnd-action": "0.9.79",
 		"svelte-idb": "0.1.6",
-		"svelte-sonner": "^1.2.2",
 		"valibot": "1.5.0"
 	}
 }

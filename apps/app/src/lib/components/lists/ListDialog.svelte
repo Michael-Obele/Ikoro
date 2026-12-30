@@ -1,9 +1,6 @@
 <script lang="ts">
 	/** Create / rename / delete a list. Deleting cascades to every task inside it. */
-	import Button from '$lib/components/ui/button/button.svelte';
-	import Input from '$lib/components/ui/input/input.svelte';
-	import Label from '$lib/components/ui/label/label.svelte';
-	import * as Dialog from '$lib/components/ui/dialog';
+	import { Button, Dialog, TextField } from 'material/svelte';
 	import * as repo from '$lib/db/repo';
 
 	// `open` shows the dialog; `mode` only says what for — 'create' is a real mode, not "closed".
@@ -21,30 +18,26 @@
 		ondone?: (result: { created?: string; renamed?: string; deleted?: string }) => void;
 	} = $props();
 
-	let name = $state('');
+	let draft = $state('');
 	let busy = $state(false);
-	let loadedFor = $state<string | null>(null);
 
-	$effect(() => {
-		const key = `${mode}:${listId ?? ''}`;
-		if (mode !== 'delete' && key !== loadedFor) {
-			loadedFor = key;
-			name = listName ?? '';
-		}
-	});
+	function seedDraft() {
+		draft = mode === 'rename' ? listName : '';
+	}
 
 	function close() {
 		open = false;
-		// Drop the identity too, so the next open cannot render a stale name.
+		// Two-way binding writes '' back into the material field, clearing it on close.
+		draft = '';
 		mode = 'create';
 		listId = null;
 	}
 
 	// A form, because it has a text input. `command` is for input-less actions.
-	async function submit(event: SubmitEvent) {
-		event.preventDefault();
+	async function submit(event?: SubmitEvent) {
+		event?.preventDefault();
 		if (busy) return;
-		const value = name.trim();
+		const value = draft.trim();
 		if (mode === 'rename') {
 			if (!listId || !value) return;
 			busy = true;
@@ -72,44 +65,41 @@
 	}
 </script>
 
-<Dialog.Root open={open} onOpenChange={(next) => !next && close()}>
-	<Dialog.Content>
-		<Dialog.Header>
-			<Dialog.Title>
-				{mode === 'rename' ? 'Rename list' : mode === 'delete' ? 'Delete list' : 'New list'}
-			</Dialog.Title>
-			{#if mode === 'delete'}
-				<Dialog.Description>
-					“{listName}” and every task inside it will be deleted. This cannot be undone.
-				</Dialog.Description>
-			{:else}
-				<Dialog.Description class="sr-only">Name the list</Dialog.Description>
-			{/if}
-		</Dialog.Header>
-
+<Dialog
+	{open}
+	onopen={seedDraft}
+	onclose={() => close()}
+	headline={mode === 'rename' ? 'Rename list' : mode === 'delete' ? 'Delete list' : 'New list'}
+>
+	<!-- One actions snippet at Dialog level: snippets declared inside {#if} never
+	     reach the footer slot (device-verified 2026-12-30 — buttons didn't mount). -->
+	{#snippet actions()}
+		<Button variant="text" class="[--mtrl-density:2]" onclick={close}>Cancel</Button>
 		{#if mode === 'delete'}
-			<Dialog.Footer>
-				<Button variant="ghost" onclick={close}>Cancel</Button>
-				<Button variant="destructive" onclick={confirmDelete}>Delete</Button>
-			</Dialog.Footer>
+			<!-- Host-level M3 colour tokens: the shadow button reads `--mtrl-sys-color-*`. -->
+			<Button
+				variant="filled"
+				class="[--mtrl-density:2] [--mtrl-sys-color-on-primary:var(--md-sys-color-on-error)] [--mtrl-sys-color-primary:var(--md-sys-color-error)]"
+				onclick={confirmDelete}
+			>
+				Delete
+			</Button>
 		{:else}
-			<form method="dialog" class="grid grid-cols-1 gap-4" onsubmit={submit}>
-				<div class="grid grid-cols-1 gap-1.5">
-					<Label for="list-name">Name</Label>
-					<Input
-						id="list-name"
-						name="name"
-						value={name}
-						oninput={(e) => (name = e.currentTarget.value)}
-					/>
-				</div>
-				<Dialog.Footer>
-					<Button type="button" variant="ghost" onclick={close}>Cancel</Button>
-					<Button type="submit" disabled={busy || !name.trim()}>
-						{mode === 'rename' ? 'Save' : 'Create'}
-					</Button>
-				</Dialog.Footer>
-			</form>
+			<Button
+				variant="filled"
+				class="[--mtrl-density:2]"
+				onclick={() => void submit()}
+				disabled={busy || !draft.trim()}
+			>
+				{mode === 'rename' ? 'Save' : 'Create'}
+			</Button>
 		{/if}
-	</Dialog.Content>
-</Dialog.Root>
+	{/snippet}
+	{#if mode === 'delete'}
+		<p>“{listName}” and every task inside it will be deleted. This cannot be undone.</p>
+	{:else}
+		<form id="list-name-form" class="grid grid-cols-1 gap-4" onsubmit={submit}>
+			<TextField label="Name" name="name" bind:value={draft} />
+		</form>
+	{/if}
+</Dialog>

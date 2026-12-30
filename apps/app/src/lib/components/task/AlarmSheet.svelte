@@ -1,10 +1,7 @@
 <script lang="ts">
 	/** "Remind me" — arms the alarm. The task row is the only state; no local copy. */
 	import { useDebounce } from 'runed';
-	import Switch from '$lib/components/ui/switch/switch.svelte';
-	import Label from '$lib/components/ui/label/label.svelte';
-	import Input from '$lib/components/ui/input/input.svelte';
-	import Button from '$lib/components/ui/button/button.svelte';
+	import { Button, Switch, Timepicker } from 'material/svelte';
 	import Info from 'lucide-svelte/icons/info';
 	import Music from 'lucide-svelte/icons/music';
 	import TriangleAlert from 'lucide-svelte/icons/triangle-alert';
@@ -288,29 +285,28 @@
 <!-- No border or radius: TaskSheet already draws the hairline between sections. -->
 <div class="grid grid-cols-1 gap-2.5">
 	<div class="flex items-center justify-between gap-3">
-		<Label for="alarm-{task.id}" class="text-sm font-medium">Remind me</Label>
+		<label for="alarm-{task.id}" class="text-sm font-medium">Remind me</label>
 		<Switch
 			id="alarm-{task.id}"
+			ariaLabel="Remind me"
 			checked={armed}
 			disabled={busy}
-			onCheckedChange={(next: boolean) => arm(next)}
+			onchange={(event) => arm(event.detail.checked)}
 		/>
 	</div>
 
 	{#if armed}
 		<div class="grid grid-cols-1 gap-1.5">
-			<Label for="alarm-time-{task.id}" class="text-xs text-muted-foreground">
-				{whenLabel(task, time)}
-			</Label>
+			<p class="text-xs text-muted-foreground">{whenLabel(task, time)}</p>
 			<!-- Keyed on the rejection counter too, so a refused entry re-renders with the stored time. -->
 			{#key resetNonce}
-				<Input
-					id="alarm-time-{task.id}"
-					type="time"
-					aria-label="Reminder time"
-					class="h-11"
+				<Timepicker
+					inline
+					type="input"
+					format="24h"
+					label="Reminder time"
 					value={time}
-					oninput={(e) => changeTime(e.currentTarget.value)}
+					onchange={(event) => changeTime(event.detail.value)}
 				/>
 			{/key}
 		</div>
@@ -319,17 +315,13 @@
 			<div class="flex items-center justify-between gap-3">
 				<div class="flex min-w-0 items-center gap-1.5">
 					<Music class="size-3.5 shrink-0 text-muted-foreground" />
-					<Label class="text-xs text-muted-foreground">Sound</Label>
+					<span class="text-xs text-muted-foreground">Sound</span>
 					<span class="truncate text-xs">{soundLabel}</span>
 				</div>
 				<div class="flex shrink-0 items-center gap-1">
-					<Button variant="outline" size="sm" class="h-9" disabled={busy} onclick={changeSound}
-						>Change</Button
-					>
+					<Button variant="outlined" size="s" disabled={busy} onclick={changeSound}>Change</Button>
 					{#if sound !== null}
-						<Button variant="ghost" size="sm" class="h-9" disabled={busy} onclick={resetSound}
-							>Default</Button
-						>
+						<Button variant="text" size="s" disabled={busy} onclick={resetSound}>Default</Button>
 					{/if}
 				</div>
 			</div>
@@ -338,13 +330,7 @@
 		<!-- Quick times, offered only while the reminder is off. -->
 		<div class="flex flex-wrap gap-1.5">
 			{#each quickTimes() as option (option.label)}
-				<Button
-					variant="outline"
-					size="sm"
-					class="h-10 px-3"
-					disabled={busy}
-					onclick={() => setQuick(option.when)}
-				>
+				<Button variant="outlined" size="s" disabled={busy} onclick={() => setQuick(option.when)}>
 					{option.label}
 				</Button>
 			{/each}
@@ -359,12 +345,14 @@
 	{/if}
 
 	{#if outcome && !outcome.ok}
-		<p class="flex items-start gap-1.5 text-xs font-medium text-rose-600">
+		<p class="flex items-start gap-1.5 text-xs font-medium text-error">
 			<TriangleAlert class="mt-0.5 size-3.5 shrink-0" />
 			{reasonText(outcome.reason)}
 		</p>
 	{:else if outcome && outcome.ok && !outcome.exact}
-		<p class="flex items-start gap-1.5 text-xs font-medium text-amber-600">
+		<p
+			class="flex items-start gap-1.5 text-xs font-medium bg-tertiary-container text-on-tertiary-container rounded-full px-2.5 py-1"
+		>
 			<TriangleAlert class="mt-0.5 size-3.5 shrink-0" />
 			{outcome.warning}
 		</p>

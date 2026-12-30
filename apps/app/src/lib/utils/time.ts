@@ -54,7 +54,7 @@ export function daysUntil(day: string, now: Date = new Date()): number {
 
 /**
  * The ISO instant for a local date + time pair, or `null`. The ONLY place a pair becomes an
- * instant — the result is stored in `alarmAt` and never recomputed.
+ * instant — stored in `alarmAt`; recomputed only on a timezone/clock change, never at fire time.
  */
 export function atLocal(dateISO: string | null, timeHHmm: string | null): string | null {
 	if (!dateISO || !timeHHmm) return null;
@@ -67,6 +67,16 @@ export function atLocal(dateISO: string | null, timeHHmm: string | null): string
 /** The name M4's scheduler uses. Same function, named for what it is doing. */
 export function deriveAlarmAt(dueDate: string | null, dueTime: string | null): string | null {
 	return atLocal(dueDate, dueTime);
+}
+
+/** Re-derive an armed alarm's instant in the CURRENT zone after a timezone/clock change. */
+export function rederiveForZoneChange(task: {
+	dueDate: string | null;
+	dueTime: string | null;
+	alarmAt: string | null;
+}): string | null {
+	if (task.alarmAt === null) return null;
+	return deriveAlarmAt(task.dueDate, task.dueTime) ?? task.alarmAt;
 }
 
 /** True when a task was due before today and is still open. */

@@ -1,7 +1,6 @@
 <script lang="ts">
 	/** A date and an optional time — never a combined datetime: Google's API drops the time part. */
-	import Input from '$lib/components/ui/input/input.svelte';
-	import Label from '$lib/components/ui/label/label.svelte';
+	import { Datepicker, Timepicker } from 'material/svelte';
 
 	/**
 	 * CONTROLLED, not bound: a local copy is what let the picker show a stale time. The
@@ -21,29 +20,27 @@
 	} = $props();
 </script>
 
-<div class="grid grid-cols-2 gap-3">
-	<div class="grid grid-cols-1 gap-1.5">
-		<Label for="due-date">Due date</Label>
-		<Input
-			id="due-date"
-			name="dueDate"
-			type="date"
-			class="h-11"
+<!-- Stacked: the inline timepicker's hour/minute blocks need full width. -->
+<div class="grid grid-cols-1 gap-3">
+	<div>
+		<Datepicker
+			variant="modal-input"
+			label="Due date"
 			value={dueDate ?? ''}
-			oninput={(e) => ondatechange?.(e.currentTarget.value)}
+			onchange={(event) => ondatechange?.(event.detail.value)}
 		/>
 	</div>
 
-	<div class="grid grid-cols-1 gap-1.5">
-		<Label for="due-time" class={dueDate ? '' : 'opacity-50'}>Time</Label>
-		<Input
-			id="due-time"
-			name="dueTime"
-			type="time"
+	<!-- `inline` + `type="input"` gives an editable field in the row; `oninput` is not wired. -->
+	<div>
+		<Timepicker
+			inline
+			type="input"
+			format="24h"
+			label="Time"
 			disabled={!dueDate}
-			class="h-11"
 			value={dueTime ?? ''}
-			oninput={(e) => ontimechange?.(e.currentTarget.value)}
+			onchange={(event) => ontimechange?.(event.detail.value)}
 		/>
 	</div>
 </div>

@@ -6,12 +6,16 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
+import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import com.michaelobele.ikoro.R
+import java.lang.ref.WeakReference
+
+private var liveActivity: WeakReference<IkoroAlarmActivity>? = null
 
 /**
  * WHY THIS FILE EXISTS
@@ -33,9 +37,11 @@ class IkoroAlarmActivity : AppCompatActivity() {
     private var id = -1
     private var taskId = ""
     private var title = ""
+    private var ringtone: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        liveActivity = WeakReference(this)
 
         // Before setContentView, so the window is already lock-screen-visible by
         // the time it has anything to draw.
@@ -58,6 +64,35 @@ class IkoroAlarmActivity : AppCompatActivity() {
         }
 
         bind(intent)
+    }
+
+    override fun onDestroy() {
+        liveActivity = null
+        super.onDestroy()
+    }
+
+    override fun onKeyDown(
+        keyCode: Int,
+        event: KeyEvent,
+    ): Boolean {
+        if (event.repeatCount > 0) return super.onKeyDown(keyCode, event)
+        return when (keyCode) {
+            KeyEvent.KEYCODE_VOLUME_DOWN -> {
+                sendToService(IkoroAlarmService.ACTION_SNOOZE)
+                finish()
+                true
+            }
+
+            KeyEvent.KEYCODE_VOLUME_UP -> {
+                sendToService(IkoroAlarmService.ACTION_DISMISS)
+                finish()
+                true
+            }
+
+            else -> {
+                super.onKeyDown(keyCode, event)
+            }
+        }
     }
 
     /**
@@ -96,6 +131,7 @@ class IkoroAlarmActivity : AppCompatActivity() {
         id = source.getIntExtra(IkoroAlarms.EXTRA_ID, -1)
         taskId = source.getStringExtra(IkoroAlarms.EXTRA_TASK_ID).orEmpty()
         title = source.getStringExtra(IkoroAlarms.EXTRA_TITLE).orEmpty()
+        ringtone = source.getStringExtra(IkoroAlarms.EXTRA_RINGTONE)
         val description = source.getStringExtra(IkoroAlarms.EXTRA_DESCRIPTION).orEmpty()
 
         // A ringing alarm with no title would be a noise the user cannot place, so
@@ -178,6 +214,7 @@ class IkoroAlarmActivity : AppCompatActivity() {
                 putExtra(IkoroAlarms.EXTRA_ID, id)
                 putExtra(IkoroAlarms.EXTRA_TASK_ID, taskId)
                 putExtra(IkoroAlarms.EXTRA_TITLE, title)
+                ringtone?.let { putExtra(IkoroAlarms.EXTRA_RINGTONE, it) }
             }
         try {
             startService(request)
@@ -186,7 +223,14 @@ class IkoroAlarmActivity : AppCompatActivity() {
         }
     }
 
-    private companion object {
+    internal companion object {
         const val TAG = "IkoroAlarmActivity"
+
+        /** Take down the lock-screen screen when the service stops ringing. */
+        fun finishShowing() {
+            liveActivity?.get()?.let {
+                if (!it.isFinishing && !it.isDestroyed) it.finish()
+            }
+        }
     }
 }

@@ -26,16 +26,16 @@
 <div class="flex flex-col items-center px-6 py-16 text-center">
 	<!-- `aria-hidden`: the icon restates the title, so announcing it is noise. -->
 	<div
-		class="mb-4 flex size-12 items-center justify-center border border-outline-variant text-muted-foreground"
+		class="mb-4 flex size-12 items-center justify-center rounded-lg bg-surface-container-high text-on-surface-variant"
 		aria-hidden="true"
 	>
 		<Icon class="size-5" />
 	</div>
 
-	<p class="text-sm font-medium text-foreground">{title}</p>
+	<p class="text-base font-medium text-foreground">{title}</p>
 
 	{#if hint}
-		<p class="mt-1 max-w-xs text-xs text-muted-foreground">{hint}</p>
+		<p class="mt-1 max-w-xs text-sm text-muted-foreground">{hint}</p>
 	{/if}
 
 	{#if action}
